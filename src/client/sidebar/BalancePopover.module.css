@@ -186,8 +186,10 @@ section.panel {
   min-width: 0;
 }
 
-/* 标题文字：颜色与字重都**只落在这里**（同 `.sourceLabel`），不从 `.title` 继承。
-   理由见 `.title` 那条 —— 声明在整行上会漏进同一行的提示气泡。 */
+/* 标题文字：颜色与字重都**只落在这里**，不从 `.title` 继承。
+   理由见 `.title` 那条 —— 声明在整行上会漏进同一行的提示气泡。
+   **字号不写**：官方 `.title` 也只给字重与颜色，字号继承面板的 12px。
+   这里再写一个值就是第二份 12px，抄错一格（14）整行就比官方大一号 —— 本轮踩过。 */
 .titleLabel {
   display: inline-flex;
   align-items: center;
@@ -197,7 +199,6 @@ section.panel {
      这里要显式要回手型，否则链接看着不能点。 */
   cursor: pointer;
   color: var(--dsw-alias-label-primary);
-  font-size: 14px;
   font-weight: 500;
   text-decoration: underline;
   text-underline-offset: 2px;
