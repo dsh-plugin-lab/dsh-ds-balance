@@ -302,7 +302,10 @@ export function BalancePopover(props: BalancePopoverProps): JSX.Element {
           </span>
           {/* 气泡**永不置空**：它回答「这个按钮为什么按不动」，恰好在按不动时最需要。
               从前 `disabled={refreshing || cooling}` 把气泡掐掉，用户悬停一个灰按钮
-              得到的是沉默。 */}
+              得到的是沉默。**连按钮本身也不能用原生 `disabled`**：Chromium 对它不派发
+              `pointerenter`（实测：冷却中悬停，气泡根本不出现），于是「解释为什么按不动」
+              与「按不动」会同时失效。改用 `aria-disabled` —— 仍可聚焦、仍可悬停、
+              读屏照样报「不可用」，而点击由 `onRefresh` 自己的守卫拦住。 */}
           <Tooltip label={refreshLabel} side="top" delayMs={500}>
             <button
               type="button"
@@ -311,11 +314,11 @@ export function BalancePopover(props: BalancePopoverProps): JSX.Element {
               // 刷新中要能被读屏听出来：`disabled` 只表达「按不动」，不表达「正在做」。
               // 官方 Plugins 页的刷新按钮同样带 `aria-busy`（ui-plugin-manager 的 refresh 按钮）。
               aria-busy={refreshing || undefined}
-              // 按钮本身仍然不可点（点下去什么都不会发生），但**理由由气泡给**。
-              disabled={refreshing || cooling}
+              // 见上：`aria-disabled` 而不是 `disabled`，否则气泡与按钮一起失效。
+              aria-disabled={refreshing || cooling || undefined}
               data-refreshing={refreshing || undefined}
               data-cooling={cooling || undefined}
-              onClick={onRefresh}
+              onClick={refreshing || cooling ? undefined : onRefresh}
             >
               <IconRefreshOutlineRegular size={16} />
             </button>

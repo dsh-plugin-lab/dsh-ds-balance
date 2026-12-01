@@ -383,8 +383,10 @@ section.panel {
   cursor: pointer;
 }
 
-/* 悬停只换底、不换墨色：官方侧栏那条 .iconButton:hover 也只改 background。 */
-.refresh:hover:not(:disabled) {
+/* 悬停只换底、不换墨色：官方侧栏那条 .iconButton:hover 也只改 background。
+   禁用态走 `[aria-disabled]` 而不是 `:disabled` —— 原生 `disabled` 让浏览器不派发
+   `pointerenter`，那枚按钮的气泡跟着一起失效（见 BalancePopover.tsx 里那段注释）。 */
+.refresh:hover:not([aria-disabled='true']) {
   background: var(--dsw-alias-interactive-bg-hover);
 }
 
@@ -393,7 +395,7 @@ section.panel {
   outline-offset: -2px;
 }
 
-.refresh:disabled {
+.refresh[aria-disabled='true'] {
   opacity: 0.4;
   cursor: default;
 }
