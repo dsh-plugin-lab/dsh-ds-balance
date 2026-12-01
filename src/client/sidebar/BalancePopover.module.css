@@ -86,9 +86,13 @@ section.panel {
   /* 填充挪到 .panel::before —— 见下面那条规则。 */
   --dsw-elevation-stroke-color: var(--dsw-alias-border-l1);
   box-shadow: var(--dsw-elevation-prominent);
+  /* 正文字号的基准。**本面板里只有它声明这一对**：`Tooltip` 气泡渲染在锚点按钮的同级，
+     会继承按钮所在那一行的排版（气泡自己只带 13px / 20px / 颜色，从不声明字重），
+     所以那几行一律不写字号字重，需要 12px 的文字各自声明一次（`.details` / `.sourceLabel` /
+     `.updated` / `.status` / `.noticeText`），气泡就落到这份 12px / 18px / 400 上。
+     红线钉着「装着气泡控件的那几行不许声明排版」。 */
   font-size: 12px;
   line-height: 18px;
-  color: var(--dsw-alias-label-secondary);
   cursor: default;
 }
 
@@ -149,7 +153,13 @@ section.panel {
 /* 标题行：左端是「图标 + 标题（链到官网用量页）+ 来源标签」这一组，右端是切到 Plugins 页的图标按钮。
    官方在这一行的右侧放 tabular-nums 的汇总值，我们用不到（余额本身就在明细里，放这里会重复显示），
    右端改由那个按钮占用。**这一行只有两个子元素**：标题与标签必须包在一组里，否则 space-between
-   会把标签推到行中间。 */
+   会把标签推到行中间。
+   **这一行声明的是排版容器，不是排版本身**：字号 / 颜色 / 字重都不写在这里 ——
+   官方的提示气泡（`Tooltip` 原语的 `.bubble`）只自带 13px / 20px 与颜色，**从不声明字重**，
+   而它渲染在锚点按钮的**同级**、不是按钮内部，于是继承的是按钮所在的那一行。
+   从前把 500 挂在整行上，加粗的意图漏进右上角那枚按钮的气泡、右下角那枚却不受影响 ——
+   同一个浮层里两个提示一粗一细（`test/redlines.test.ts` 钉着现状）。
+   加粗属于标题文字，就写在标题上（见 `.titleLabel`）。 */
 .title {
   display: flex;
   /* 官方那一行两端都是文字（左标题、右 tabular-nums 汇总值），盒高天然一致，
@@ -162,8 +172,6 @@ section.panel {
      上下多出的 5px 各由「面板顶边距 11px」与「这条 3px」吸收 —— 3 + 5 = 8，
      所以文字与下方分隔线的距离仍与官方 stat-dialog 逐像素相同。 */
   margin-bottom: 3px;
-  color: var(--dsw-alias-label-primary);
-  font-weight: 500;
 }
 
 /* 标题 + 来源标签：两者紧贴，一起占住左端。
@@ -178,6 +186,8 @@ section.panel {
   min-width: 0;
 }
 
+/* 标题文字：颜色与字重都**只落在这里**（同 `.sourceLabel`），不从 `.title` 继承。
+   理由见 `.title` 那条 —— 声明在整行上会漏进同一行的提示气泡。 */
 .titleLabel {
   display: inline-flex;
   align-items: center;
@@ -186,9 +196,17 @@ section.panel {
   /* 标题是官网用量页的入口：只给下划线、不变色。面板自己写了 cursor: default，
      这里要显式要回手型，否则链接看着不能点。 */
   cursor: pointer;
-  color: inherit;
+  color: var(--dsw-alias-label-primary);
+  font-size: 14px;
+  font-weight: 500;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* 徽标排在标题里：它自带 17.04/23.16 的比例高度（14px 宽 ⇒ 10.3px 高），比 14px 的文字矮，
+   所以只按它自己的高各自居中，别让它去撑行盒。 */
+.titleLabel svg {
+  align-self: center;
 }
 
 .titleLabel:hover,
@@ -197,6 +215,9 @@ section.panel {
 }
 
 /* 来源标签：跟着标题走、比标题弱一档。括号是词典给的，这里只管颜色与不换行。
+   字号与字重**都写在这里、不从 `.title` 继承**：浮层里唯一的那种「默认正文」（.panel）
+   就是 12px / 400，所以声明的是事实而不是覆盖。字重尤其不能省 —— 它挂在 `.title` 上时
+   会随提示气泡一起漏到右上角那枚按钮上（见 `.title` 那条）。
    **它现在装的是凭据身份**（掩码 key 或账号名），比从前的「（API Key）」长得多，
    而浮层只有 300px、这一行还要留鲸鱼图标与右端按钮 —— 所以必须能收缩并省略，
    `flex: none` 会把标题挤出面板。完整值由 `title` 属性补（见 BalancePopover.tsx）。 */
@@ -207,6 +228,7 @@ section.panel {
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
   font-weight: 400;
 }
 
@@ -269,13 +291,17 @@ section.panel {
   border-top: 0.5px solid var(--dsw-alias-border-l2);
 }
 
-/* 明细：两列网格，裸 dt/dd 成对，行间只有 6px 行距、没有分隔线。 */
+/* 明细：两列网格，裸 dt/dd 成对，行间只有 6px 行距、没有分隔线。
+   字号写在这里而不是靠面板继承：浮层的「默认正文」（`.panel` 上的 12px / 18px / secondary）
+   正在逐条收掉（见 `.title` 那条），只剩 `.panel` 自己还留着基础字号；
+   这一行是纯文字、没有任何提示气泡，声明在这里最贴近它实际是谁。 */
 .details {
   display: grid;
   grid-template-columns: minmax(76px, auto) minmax(0, 1fr);
   gap: 6px 16px;
   margin: 0;
   color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
 }
 
 .details dt,
@@ -298,6 +324,7 @@ section.panel {
 .noticeText {
   margin: 0 0 8px;
   color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
 }
 
 .noticeActions {
@@ -307,7 +334,9 @@ section.panel {
   gap: 8px;
 }
 
-/* 底部一行：刷新时间 + 就地状态文字 + 刷新按钮。 */
+/* 底部一行：刷新时间 + 就地状态文字 + 刷新按钮。这一行不声明排版 ——
+   它装着刷新按钮，字号与字重会被那枚按钮的提示气泡继承（理由见 `.title` 那条），
+   所以两者都落在两个文字元素上（`.updated` / `.status`）。 */
 .footer {
   display: flex;
   align-items: center;
@@ -315,9 +344,11 @@ section.panel {
   margin-top: 12px;
 }
 
+/* 刷新时间与状态文字：字号落在它们自己身上（不从行继承，理由同 `.title`）。 */
 .updated {
   flex: none;
   color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
 }
 
 .status {
@@ -328,6 +359,7 @@ section.panel {
   white-space: nowrap;
   text-align: right;
   color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
 }
 
 /* 底部刷新按钮：官方 stat-dialog 里没有对应物（它没有底部动作行），
