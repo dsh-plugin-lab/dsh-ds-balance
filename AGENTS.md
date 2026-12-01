@@ -6,7 +6,7 @@
   `npm view dsh-ds-balance version dist-tags`、`git tag --sort=-creatordate`、
   [GitHub Releases](https://github.com/dsh-plugin-lab/dsh-ds-balance/releases)。
   发布走 [release.yml](.github/workflows/release.yml)（Trusted Publishing，带 provenance）；
-  每版的产物一致性（本地 `npm pack` 的 sha1 对 npm 上的 `dist.shasum`）记在**那次 bump 提交**里。
+  产物一致性的判据与落点见下面「产物的发布后复核」。
   **本文档此前抄了「已发布 2.1.1」与逐版流水，落后了两版** —— 这就是不抄的理由。
 - `pnpm run check:release` 当前 0 失败。
 - 装法只有一条：`dsh plugin --profile <profile> add dsh-ds-balance`（或源码路径）—— 包内声明了 bundle 层，安装器自己会写进 `dsh.profile.bundles`。**不要再手写 patch 行**，见下面的活跃坑。
@@ -89,10 +89,12 @@
 - **界面已由维护者实机验收**：圆环 / 浮层 / 折叠分组 / 与邻居插件共存；
   窄视口 360 / 480 / 600 / 700 / 721 五个宽度浮层都落在视口内。
 - **发布前在活宿主上打过真实上游**：余额、浮层三段、凭据徽标，以及错 key 的 `UPSTREAM_401`。
-- **产物的发布后复核**：每次发版把「本地 `npm pack` 的 sha1 与 npm 上 `dist.shasum` 是否逐字节相同」
-  记进**那一版的 GitHub Release 正文**（`gh release edit v<版本> --notes-file …`）。
-  记在那里而不是 bump 提交里：**这个检查只能发生在发布之后**，而 bump 提交在发布之前就已经推上去了 ——
-  写「记在 bump 提交」是一条做不到的规则。历史各版不在这里堆（见顶部「已发布到哪一版一律现查」）。
+- **产物的发布后复核**：把本地 tarball 与 npm 上那份**解包后逐文件比 sha1**（`npm pack` 与
+  `npm pack dsh-ds-balance@<版本>` 各一份，解包后对 `package/` 下每个文件取哈希对账），
+  结论记进**那一版的 GitHub Release 正文**（`gh release edit v<版本> --notes-file …`）。
+  **不比 tarball 的 sha1**：#52 之后发布链用 `pnpm publish` 打包，与本地 `npm pack`／`pnpm pack`
+  的规范化与压缩不同 —— 同一份内容字节必然不同，逐字节比对是一条做不到的规则。
+  记在 Release 正文而不是 bump 提交里：这个检查只能发生在发布之后。历史各版不在这里堆。
 
 轮次流水记在 git log 与 [.agents/notes/](.agents/notes/) 里，不在这里堆。
 
