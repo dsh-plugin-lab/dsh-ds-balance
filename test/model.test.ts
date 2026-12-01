@@ -9,6 +9,7 @@ import {
   dotStateOf,
   formatAmount,
   formatMoney,
+  refreshViewOf,
   ringRatioOf,
   selectionOf,
   sourceIdentityOf,
@@ -337,5 +338,41 @@ describe('cooldownSecondsOf', () => {
     expect(cooldownSecondsOf(at + 999, at)).toBe(1)
     expect(cooldownSecondsOf(at + 1000, at)).toBe(1)
     expect(cooldownSecondsOf(at + 1001, at)).toBe(2)
+  })
+})
+
+describe('refreshViewOf', () => {
+  it('静止：气泡说按钮是谁，状态行不说话', () => {
+    expect(refreshViewOf(false, 0, false)).toEqual({ button: 'idle', status: null })
+  })
+
+  it('冷却中：气泡报倒计时，状态行不说话（冷却不再说两遍）', () => {
+    // 这是本轮要消掉的那一处重复：从前状态行与按钮气泡同时报同一个剩余秒数。
+    expect(refreshViewOf(false, 3, false)).toEqual({ button: 'cooling', status: null })
+  })
+
+  it('刷新中：气泡说正在刷新，转圈已经表达了进行中', () => {
+    expect(refreshViewOf(true, 0, false)).toEqual({ button: 'refreshing', status: null })
+  })
+
+  it('**失败优先于冷却**：该说的是「没刷成」，不是「还要等几秒」', () => {
+    expect(refreshViewOf(false, 30, true)).toEqual({ button: 'cooling', status: 'failed' })
+  })
+
+  it('正在刷新时不再报上一次的失败（那是旧消息）', () => {
+    expect(refreshViewOf(true, 30, true).status).toBeNull()
+  })
+
+  it('两个出口互不重复：同一时刻只有一处说得出具体的剩余秒数', () => {
+    // 反向控制：状态行只有 'failed' 一个取值 —— 它说不出倒计时，倒计时只能在气泡里。
+    for (const refreshing of [false, true]) {
+      for (const seconds of [0, 1, 30]) {
+        for (const failed of [false, true]) {
+          const view = refreshViewOf(refreshing, seconds, failed)
+          expect(['failed', null]).toContain(view.status)
+          expect(['idle', 'refreshing', 'cooling']).toContain(view.button)
+        }
+      }
+    }
   })
 })
