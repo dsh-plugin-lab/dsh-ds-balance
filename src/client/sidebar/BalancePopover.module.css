@@ -398,7 +398,7 @@ section.panel {
   cursor: default;
 }
 
-/* 冷却中：还能点，但不转；就地文字已经在报剩余秒数。 */
+/* 冷却中：不转、也不发请求；剩余秒数由按钮气泡说（见 BalancePopover 的 refreshLabel）。 */
 .refresh[data-cooling] {
   color: var(--dsw-alias-label-caption);
 }

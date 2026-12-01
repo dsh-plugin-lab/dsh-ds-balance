@@ -26,6 +26,7 @@ import {
   cooldownUntilOf,
   currentAgeMs,
   formatMoney,
+  refreshViewOf,
   ringRatioOf,
   selectionOf,
   sourceIdentityOf,
@@ -244,6 +245,13 @@ export function SidebarBalance({
   const [open, setOpen] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [cooldownUntil, setCooldownUntil] = useState(0)
+  /**
+   * 上一轮手动刷新是否**抛错**（端点不可达 / 后端 5xx 之外的那类失败）。
+   *
+   * 只由 `catch` 置位：后端说「还在冷却里」（`triggered: false`）不算失败 ——
+   * 那是正常的节流，不是出了事。下一次点击就清掉，失败只反映最近这一次。
+   */
+  const [refreshFailed, setRefreshFailed] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   // 当前会话的路由提示：一变就带着新提示重问一次后端（切会话、切模型能立刻换来源）。
   const provider = useRouteProvider(routeHint)
@@ -420,8 +428,10 @@ export function SidebarBalance({
 
   const handleRefresh = useCallback((): void => {
     if (refreshing) return
-    // 冷却中：不旋转，浮层里的就地文字已经在报剩余秒数。
+    // 冷却中：不旋转也不发请求；剩余秒数由按钮气泡说（见 refreshViewOf）。
     if (Date.now() < cooldownUntil) return
+    // 新的一次尝试从干净状态开始：上一次的失败不该留在屏幕上。
+    setRefreshFailed(false)
     setRefreshing(true)
     /**
      * 收尾：刷新态、冷却截止时刻、展示用的「现在」一起落。
@@ -463,6 +473,10 @@ export function SidebarBalance({
         loadedRef.current = true
         acceptBalance(next)
       } catch (error) {
+        // 失败要说出来。从前这里只在「一次都没成功过」时换成错误视图，于是
+        // 「已有数据 + 这次没刷成」这条最常走的路径**一句反馈都没有** ——
+        // 用户按下按钮，冷却开始倒数，数字一点没变，也没人告诉他为什么。
+        setRefreshFailed(true)
         if (!loadedRef.current) showUnreachable(error)
       } finally {
         finish(rejectedRemainingMs)
@@ -551,6 +565,9 @@ export function SidebarBalance({
   if (markerLabel !== null) ariaParts.push(markerLabel)
   const ariaLabel = ariaParts.join(' ')
   const cooldownSeconds = cooldownSecondsOf(cooldownUntil, now)
+  // 刷新的两个出口在这里一次判完：气泡读 `button`（为什么按不动），状态行读 `status`
+  // （这次成没成）。组件里不再有 `if (refreshing) … else if (cooling) …` 的并列分支。
+  const refreshView = refreshViewOf(refreshing, cooldownSeconds, refreshFailed)
   // 来源标签：**判据是「这一份数字真的在屏幕上吗」**，不是一个写死在表里的开关。
   // 它说的是「这份数字从哪来」，所以没有数字就没有「从哪来」。
   //
@@ -676,8 +693,8 @@ export function SidebarBalance({
               displayCurrency={preference}
               ageMs={ageMs}
               sourceLabel={sourceLabel}
-              refreshing={refreshing}
               cooldownSeconds={cooldownSeconds}
+              refreshView={refreshView}
               configSlotWarning={configSlotState === 'missing' ? CONFIG_SLOT_WARNING : null}
               panelRef={panelRef}
               onRefresh={handleRefresh}

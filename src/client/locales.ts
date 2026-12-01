@@ -25,9 +25,14 @@ export const zh = {
   'popover.granted': '赠送',
   'popover.toppedUp': '充值',
   'popover.updated': '{value}前',
-  'popover.updated.justNow': '刚刚更新',
-  'popover.refreshing': '刷新中',
-  'popover.cooldown': '{value} 秒后可再次刷新',
+  // 与 `{value}前` 一个句式：这一行只回答「数据多旧」，「更新」由旁边的刷新按钮说。
+  'popover.updated.justNow': '刚刚',
+  // 下面三条是**刷新按钮的气泡**，回答「这个按钮为什么按不动」。
+  // 它们从前挤在浮层底部的状态行里，与按钮自身重复；现在只管一处。
+  'popover.refreshing': '正在刷新…',
+  'popover.cooldown': '{value} 秒后可刷新',
+  // 状态行只说这一句：这次刷新没成。它不报倒计时 —— 那归按钮气泡。
+  'popover.refreshFailed': '刷新失败',
   'popover.mismatch': '未找到 {wanted} 余额，当前显示 {shown}',
   'popover.action.useShown': '改用 {shown}',
   // 右上角图标的两档措辞。落点由**宿主能力**决定（跨插件深链服务在不在），
@@ -156,9 +161,10 @@ export const en: Record<LocaleKey, string> = {
   'popover.granted': 'Granted',
   'popover.toppedUp': 'Topped up',
   'popover.updated': '{value} ago',
-  'popover.updated.justNow': 'Updated just now',
-  'popover.refreshing': 'Refreshing',
-  'popover.cooldown': 'Refresh available in {value}s',
+  'popover.updated.justNow': 'Just now',
+  'popover.refreshing': 'Refreshing…',
+  'popover.cooldown': 'Refresh in {value}s',
+  'popover.refreshFailed': 'Refresh failed',
   'popover.mismatch': 'No {wanted} balance found; showing {shown}',
   'popover.action.useShown': 'Use {shown}',
   'popover.action.openPlugins': 'Open the Plugins page',
