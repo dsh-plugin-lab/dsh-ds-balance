@@ -18,7 +18,13 @@ import {
   Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import { interpolate, type LocaleKey } from '../locales.ts'
-import { ageBucket, formatMoney, type AgeBucket, type CurrencySelection } from '../model.ts'
+import {
+  ageBucket,
+  formatMoney,
+  type AgeBucket,
+  type CurrencySelection,
+  type RefreshView,
+} from '../model.ts'
 import css from './BalancePopover.module.css'
 
 /** 没有可显示金额时的占位符；条目与浮层共用同一个字面量。 */
@@ -85,10 +91,13 @@ export interface BalancePopoverProps {
    * 拼在代码里必然出错。
    */
   sourceLabel: string | null
-  /** 是否正在刷新。 */
-  refreshing: boolean
   /** 冷却剩余秒数；0 表示可以刷新。 */
   cooldownSeconds: number
+  /**
+   * 刷新这件事在两个出口上的显示，由父组件一次判定（`model.ts` 的 `refreshViewOf`）。
+   * 本组件不做判定：`button` 决定气泡说什么，`status` 决定状态行要不要说话。
+   */
+  refreshView: RefreshView
   /**
    * 「本宿主没有配置槽」的提示行；null 表示不提示。
    *
@@ -140,8 +149,8 @@ export function BalancePopover(props: BalancePopoverProps): JSX.Element {
     displayCurrency,
     ageMs,
     sourceLabel,
-    refreshing,
     cooldownSeconds,
+    refreshView,
     configSlotWarning,
     panelRef,
     onRefresh,
@@ -165,15 +174,21 @@ export function BalancePopover(props: BalancePopoverProps): JSX.Element {
           value: ageValueText(age.bucket, age.value, unitLocale(t)),
         })
 
-  const cooling = cooldownSeconds > 0
+  const refreshing = refreshView.button === 'refreshing'
+  const cooling = refreshView.button === 'cooling'
 
-  // 刷新中优先于冷却：两者不会同时成立，但刷新中的文案更贴近当下。
-  let statusText = ''
-  if (refreshing) statusText = t('popover.refreshing')
-  else if (cooling)
-    statusText = interpolate(t('popover.cooldown'), { value: String(cooldownSeconds) })
+  // 状态行**只说这次成没成**：刷新中由按钮转圈表达，冷却秒数归气泡 ——
+  // 三者从前挤在这一行里，同一件事说两遍。`null` 时不渲染内容（容器留着，
+  // 它是 aria-live 区域：临场插入的 live region 不会被可靠播报）。
+  const statusText = refreshView.status === 'failed' ? t('popover.refreshFailed') : ''
 
-  const refreshLabel = t('sidebar.aria.refresh')
+  /** 刷新按钮的气泡：回答「为什么按不动」，永不置空。 */
+  const refreshLabel =
+    refreshView.button === 'refreshing'
+      ? t('popover.refreshing')
+      : refreshView.button === 'cooling'
+        ? interpolate(t('popover.cooldown'), { value: String(cooldownSeconds) })
+        : t('sidebar.aria.refresh')
 
   // 右上角图标没有可见文字，名字只能来自 aria-label 与 tooltip —— 两处逐字同源，
   // 且**按落点分档**：能直达配置格就说配置格，只能到列表就说列表（见 PluginsAction）。
@@ -280,10 +295,15 @@ export function BalancePopover(props: BalancePopoverProps): JSX.Element {
 
         <div className={css.footer}>
           <span className={css.updated}>{updatedText}</span>
+          {/* 状态行只报「这次没刷成」。容器留在 DOM 里（aria-live 要常驻才可靠播报），
+              没有话要说时内容为空 —— 冷却与刷新中都不再借它开口。 */}
           <span className={css.status} role="status">
             {statusText}
           </span>
-          <Tooltip label={refreshLabel} side="top" delayMs={500} disabled={refreshing || cooling}>
+          {/* 气泡**永不置空**：它回答「这个按钮为什么按不动」，恰好在按不动时最需要。
+              从前 `disabled={refreshing || cooling}` 把气泡掐掉，用户悬停一个灰按钮
+              得到的是沉默。 */}
+          <Tooltip label={refreshLabel} side="top" delayMs={500}>
             <button
               type="button"
               className={css.refresh}
@@ -291,7 +311,7 @@ export function BalancePopover(props: BalancePopoverProps): JSX.Element {
               // 刷新中要能被读屏听出来：`disabled` 只表达「按不动」，不表达「正在做」。
               // 官方 Plugins 页的刷新按钮同样带 `aria-busy`（ui-plugin-manager 的 refresh 按钮）。
               aria-busy={refreshing || undefined}
-              // 冷却期内也算不可用：点了不会发请求，按钮就该灰着，而不是只换一行文字。
+              // 按钮本身仍然不可点（点下去什么都不会发生），但**理由由气泡给**。
               disabled={refreshing || cooling}
               data-refreshing={refreshing || undefined}
               data-cooling={cooling || undefined}

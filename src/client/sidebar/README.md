@@ -53,7 +53,7 @@
   面板 id 与包名都用字面量（`'plugins'` / `BUNDLE_CONFIG_KEY`），**不 import 别的 feature plugin 的值导出**。宿主侧的缝：`ui-plugin-manager/src/client/index.ts` 的 `ctx.reflect.provide('pluginNavigation', …)` 与 `ui-layout/src/client/service.ts` 的 `selectPanel`。
   **判据是服务在不在，不是版本号**：同一份产物在不同宿主线上落点不同 —— 装到没有那条服务的宿主上，深链这一档整条不存在（本机踩过，见[本轮记录](../../../.agents/notes/2026-09-25-deep-link-needs-host-service.md)）。
 - 被谁依赖：`SidebarBalance.tsx`，经 `createPortal` 挂到 `document.body`。
-- 改后必测什么：面板 `role="dialog"` 与 `aria-label` 仍在；三行金额与时间文案随场景变化；刷新按钮的进行中与冷却两态；点浮层内部不关闭浮层；点标题确认新标签页打开官网用量页、当前页不跳转、浮层不关、文字颜色与改动前一致；**右上角图标的悬浮文字与它真正的落点一致**（有深链服务 ⇒「打开插件配置页」且落在本插件的配置格；没有 ⇒「打开插件页」且落在列表页）且点击后浮层关闭；宿主无 `layout` 服务时该图标不出现；币种不匹配那段只有一个按钮。
+- 改后必测什么：面板 `role="dialog"` 与 `aria-label` 仍在；三行金额与时间文案随场景变化；**刷新按钮三档都有气泡**（静止 / 正在刷新 / 冷却，冷却中悬停灰按钮也必须出字）；**状态行只在失败时开口**，冷却与刷新中都不借它说话；点浮层内部不关闭浮层；点标题确认新标签页打开官网用量页、当前页不跳转、浮层不关、文字颜色与改动前一致；**右上角图标的悬浮文字与它真正的落点一致**（有深链服务 ⇒「打开插件配置页」且落在本插件的配置格；没有 ⇒「打开插件页」且落在列表页）且点击后浮层关闭；宿主无 `layout` 服务时该图标不出现；币种不匹配那段只有一个按钮。
 
 ### BalancePopover.module.css
 
@@ -118,7 +118,19 @@
 - **端点不可达时不动基准**：那条路上没有新快照，说「刚刚」是假话。
 - 浮层只收一个算好的 `ageMs`，自己不做时间算术；年龄只在浮层打开时按秒推进。
 
-## 冷却
+## 刷新与冷却
+
+- **两个出口，各说一件事**：`model.ts` 的 `refreshViewOf(refreshing, cooldownSeconds, failed)`
+  一次判出两样东西，组件不再有并列分支 ——
+  `button`（`idle` / `refreshing` / `cooling`）进**按钮气泡**，回答「这按钮为什么按不动」；
+  `status`（`failed` / `null`）进**状态行**，回答「这次成没成」。
+- **按钮气泡永不被掐掉**：从前 `disabled={refreshing || cooling}` 让用户在「按不动、最想知道为什么」
+  的那一刻得到沉默。气泡现在三档都有话，按钮自己的 `disabled` 语义不变
+  （Chromium 在 `disabled` 按钮上仍派发 `pointerenter`，实测气泡照常出现）。
+- **冷却只在气泡里报秒数**，状态行不再重复；刷新中由按钮转圈表达。
+- **失败要说出来**：`refreshFailed` 只由 `catch` 置位（后端说「还在冷却里」不算失败），下一次点击清掉。
+  从前它只在「一次都没成功过」时换成错误视图，于是「已有数据 + 这次没刷成」这条最常走的路径
+  一句反馈都没有。
 
 - **权威在后端**：`POST /api/v1/balance/refresh` 回的 `{ triggered, cooldownMs }` 决定还要等多久。
   被拒绝（`triggered: false`）时按它给的剩余毫秒收尾，不拿配置值重新数一遍 —— 否则后端只剩 1 秒，界面又从满格倒数。

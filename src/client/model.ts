@@ -284,3 +284,43 @@ export function cooldownUntilOf(
 export function cooldownSecondsOf(until: number, now: number): number {
   return Math.max(0, Math.ceil((until - now) / MS_PER_SECOND))
 }
+
+/**
+ * 手动刷新的两个出口各自能看到什么。
+ *
+ * **为什么要有这一层**：刷新这件事有两个互不相干的问题，用户却在同一个浮层里同时追问 ——
+ * 「这数字多旧」与「我为什么按不动」。从前两者各由一个 boolean 驱动、在三处渲染
+ * （状态行、按钮转圈、按钮 disabled），于是同一个事实说两遍，而真正该说的
+ * 「这次没刷成」谁都没说。
+ *
+ * 现在只有这一处判定，两个出口各读一个字段，谁也不越界：
+ * - `button` 回答**按钮为什么按不动**（气泡说；按钮本身不禁用，气泡因此永远有字）；
+ * - `status` 回答**这次刷新成没成**（状态行说；`null` 表示没什么要说的）。
+ *
+ * 优先级是刻意的：正在刷新时不该再报上一次的失败（那是旧消息），而失败之后
+ * 冷却仍在走 —— 气泡照样能说出还要等几秒，两个出口因此不重复也不矛盾。
+ */
+export interface RefreshView {
+  /** 按钮气泡的档位。 */
+  button: 'idle' | 'refreshing' | 'cooling'
+  /** 状态行要不要报一句；`null` 表示不说。 */
+  status: 'failed' | null
+}
+
+/**
+ * 由三个事实推出两个出口的显示。
+ * @param refreshing - 这一轮刷新是否在途。
+ * @param cooldownSeconds - 冷却剩余秒数（`cooldownSecondsOf` 的结果）；0 表示没有冷却。
+ * @param failed - 上一轮刷新是否失败（只由**抛错**置位，后端拒绝不算失败）。
+ * @returns 两个出口各自的显示。
+ */
+export function refreshViewOf(
+  refreshing: boolean,
+  cooldownSeconds: number,
+  failed: boolean,
+): RefreshView {
+  return {
+    button: refreshing ? 'refreshing' : cooldownSeconds > 0 ? 'cooling' : 'idle',
+    status: !refreshing && failed ? 'failed' : null,
+  }
+}
