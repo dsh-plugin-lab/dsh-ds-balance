@@ -9,11 +9,11 @@ export const NS = 'ds-balance'
 /** 中文词典（键集真源）。 */
 export const zh = {
   'sidebar.label': 'DeepSeek 余额',
-  'sidebar.aria.ring': 'DeepSeek 余额状态',
+  'sidebar.aria.ring': 'DeepSeek 余额',
   'sidebar.aria.refresh': '刷新余额',
   'sidebar.aria.mismatch': '显示的币种与你选择的不一致',
 
-  'popover.title': '账户余额',
+  'popover.title': 'DeepSeek 余额',
   // 来源标签：跟着数据来源走。**括号属于词典** —— 中文全角、英文半角带前置空格，
   // 代码里只做拼接，绝不写死括号字符。
   'popover.source.key': '（API Key）',
@@ -142,11 +142,13 @@ export type LocaleKey = keyof typeof zh
 /** 英文词典。缺键会在编译期报错。 */
 export const en: Record<LocaleKey, string> = {
   'sidebar.label': 'DeepSeek balance',
-  'sidebar.aria.ring': 'DeepSeek balance status',
+  // 与 sidebar.label 逐字相同：收起态没有可见文字，读屏听到的应当仍是这件东西的名字本身，
+  // 不必再缀「状态」——环和图标的形状已经把状态说完了。
+  'sidebar.aria.ring': 'DeepSeek balance',
   'sidebar.aria.refresh': 'Refresh balance',
   'sidebar.aria.mismatch': 'Shown currency differs from your selection',
 
-  'popover.title': 'Account balance',
+  'popover.title': 'DeepSeek balance',
   'popover.source.key': ' (API key)',
   'popover.source.account': ' (account sign-in)',
   'popover.source.identity': ' ({identity})',
