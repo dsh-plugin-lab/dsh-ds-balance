@@ -1363,9 +1363,55 @@ describe('浮层定位（CSS 锚点）', () => {
     // 否则上一条会退化成「文件里根本没有这两条规则」式的假绿。
     expect(valueOf(panelCss, '.iconButton', 'height')).toBe('28px')
     expect(valueOf(panelCss, '.refresh', 'height')).toBe('28px')
+    expect(valueOf(panelCss, PANEL_SELECTOR, 'font-size')).toBe('12px')
     expect(valueOf(panelCss, PANEL_SELECTOR, 'line-height')).toBe('18px')
     // 那 5px 的落点也钉住：顶 11 + 行内 5 = 16、下 3 + 行内 5 = 8。
     expect(valueOf(panelCss, '.title', 'margin-bottom')).toBe('3px')
+  })
+
+  /**
+   * 提示气泡的排版由**它落进去的那一行**决定，不由它自己决定。
+   *
+   * `Tooltip` 原语把气泡渲染在锚点按钮的**同级**（不是按钮内部），而气泡只自带字号 / 行高 / 颜色，
+   * **从不声明字重**（`ui-primitives` 的 `Tooltip.module.css`）。于是「按钮所在的那一行」声明的
+   * 字号与字重会漏进气泡：把 500 挂在整行 `.title` 上，右上角那枚 Plugins 按钮的气泡就比
+   * 右下角刷新按钮的粗一档 —— 同一个浮层、两枚同形按钮、两个提示一粗一细（活宿主实测：
+   * 唯一差异就是 `font-weight` 500 vs 400，其余逐值相同）。
+   *
+   * 判据是**结构性**的：装着按钮的那几行不许声明排版，排版只准落在其中的文字元素上。
+   * 这不是洁癖 —— 它是唯一能保证「气泡继承到的那份排版是设计过的」的写法。
+   */
+  it('装着提示气泡控件的那几行不许声明排版（会漏进气泡）', () => {
+    /** 直接包着图标按钮的行：它们声明的字号 / 颜色 / 字重会被气泡继承。 */
+    const rows = ['.title', '.footer']
+    /** `.bubble` 自己声明的那几样之外，其余都会被继承。 */
+    const typography = ['font-weight', 'font-size', 'color', 'line-height', 'letter-spacing']
+    const offenders: string[] = []
+    for (const rule of parseCssRules(panelCss)) {
+      // 只查**这一行自己**（不含它的后代选择器，如 `.titleMain` / `.footer .x`）。
+      const selector = rule.selectors.find((one) => rows.includes(one))
+      if (selector === undefined) continue
+      for (const [property] of rule.declarations) {
+        if (typography.includes(property)) offenders.push(`${selector} { ${property} }`)
+      }
+    }
+    expect(
+      offenders,
+      `这些声明会被提示气泡继承，挪到行里的文字元素上：\n${offenders.join('\n')}`,
+    ).toEqual([])
+    // 反向控制：排版确实在，只是落在文字元素（或面板自己）上 ——
+    // 否则上一条会退化成「这几处什么都不写」式的假绿。
+    for (const [selector, property, expected] of [
+      [PANEL_SELECTOR, 'font-size', '12px'],
+      ['.titleLabel', 'font-weight', '500'],
+      ['.titleLabel', 'color', 'var(--dsw-alias-label-primary)'],
+      ['.sourceLabel', 'font-weight', '400'],
+      ['.sourceLabel', 'font-size', '12px'],
+      ['.updated', 'font-size', '12px'],
+      ['.status', 'font-size', '12px'],
+    ] as const) {
+      expect(valueOf(panelCss, selector, property), `${selector} 的 ${property}`).toBe(expected)
+    }
   })
 
   it('组件侧不许自己量矩形算坐标（定位是 CSS 的事）', () => {
