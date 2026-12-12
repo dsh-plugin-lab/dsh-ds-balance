@@ -232,7 +232,8 @@ function connectStorage(ctx: Context): DomainOpener {
  * 与 `connectStorage` 同一套把门方式：`deepseekAccount` 可能在插件装载之后才就绪，
  * 所以句柄是可变的、缺席时读回 `undefined`（账号那条账本据此判「这条路此刻不可用」）。
  *
- * 服务面按鸭子类型收窄（见 [host-account.ts](adapters/host-account.ts) 的说明）。
+ * 服务面引宿主的真类型，运行期再从 `unknown` 收成那四个方法（见
+ * [host-account.ts](adapters/host-account.ts) 的说明）。
  * @param ctx - 宿主上下文。
  * @param logger - 日志端口。
  * @returns 取当前端口实现的函数。

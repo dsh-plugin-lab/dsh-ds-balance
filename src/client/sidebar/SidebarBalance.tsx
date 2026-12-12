@@ -13,6 +13,7 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type * as React from 'react'
 import { createPortal } from 'react-dom'
 import {
   IconWarningOutlineRegular,
@@ -224,7 +225,7 @@ export function SidebarBalance({
   onSelectCurrency,
   pluginsNavigation,
   routeHint,
-}: SidebarBalanceProps): JSX.Element | null {
+}: SidebarBalanceProps): React.JSX.Element | null {
   /**
    * 余额视图与它的**年龄基准**。
    *

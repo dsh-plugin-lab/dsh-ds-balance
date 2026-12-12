@@ -35,8 +35,11 @@ function stripComments(source: string): string {
  * 2026-11-13 从四族收成一族：宿主的 0.2.2 rc 线删掉了本仓依赖的符号
  * `useAnchoredPosition`，旧的三条族承诺随之跑不起来 —— 承诺了却跑不了，
  * 比缩窄更不诚实。
+ *
+ * 2026-12-13 仍是**一族**，只是那一族从 `0.2.2-rc` 换到 `0.3.0-rc`：宿主的承诺线整体
+ * 前移，而 0.2.x 上本插件本来就跑不起来（同上那条理由），所以这是**替换**、不是加族。
  */
-const PROMISED_FAMILIES = ['^0.2.2-rc.1'] as const
+const PROMISED_FAMILIES = ['^0.3.0-rc.1'] as const
 
 describe('依赖分层', () => {
   it('@deepseek-ai/* 绝不进 dependencies', () => {
@@ -991,10 +994,20 @@ describe('注释声称「照官方」的值必须与官方一致', () => {
    * 判据绑到注释点名的那份官方文件（装好的 `ui-primitives`），按「官方选择器 + 属性」显式配对。
    */
   it('自绘的分组折叠头：取值与官方 DisclosureRow.module.css 逐值相同', () => {
-    const official = readFileSync(
+    // **取哪一份是按顺序找的，判据不变**：宿主的打包布局在 0.3.0 变了 ——
+    // `ui-primitives` 不再把构建后的 `.module.css` 放进 `lib/`，而是连同源码一起发
+    // `src/client/*.module.css`（0.2.2 两个位置都在）。判据仍是「取值与官方逐值相同」，
+    // 换的只是这份官方文件的**位置**。两个候选都不在时下面那条断言会红，
+    // 不会静默跳过 —— 宿主再改布局，来更新这张候选表。
+    const officialPath = [
       'node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/DisclosureRow.module.css',
-      'utf8',
-    )
+      'node_modules/@deepseek-ai/dsh-client-ui-primitives/src/client/DisclosureRow.module.css',
+    ].find((candidate) => existsSync(candidate))
+    expect(
+      officialPath,
+      '官方 DisclosureRow 样式表两个候选路径都不存在 —— 宿主又改了打包布局，来更新这张表',
+    ).toBeDefined()
+    const official = readFileSync(officialPath as string, 'utf8')
     /**
      * 读一个规则体内某个属性的值。
      *
@@ -1026,8 +1039,11 @@ describe('注释声称「照官方」的值必须与官方一致', () => {
       ['.groupLeading', '.leading', 'height'],
       ['.groupLeading', '.leading', 'margin-right'],
       // 框里的字形是 14px（官方用后代选择器把 svg 的 width/height 一起改掉）。
-      ['.groupLeading svg', '.leading svg:not([data-state])', 'width'],
-      ['.groupLeading svg', '.leading svg:not([data-state])', 'height'],
+      // 官方选择器在 0.3.0 去掉了 `:not([data-state])` 限定 —— 那一版起 `.leading svg`
+      // 就是全部 svg，`DisclosureRow.module.css` 里 `data-state` 零命中（我们这边本来就是
+      // 裸的 `.groupLeading svg`，所以是判据的映射跟着改，取值没变）。
+      ['.groupLeading svg', '.leading svg', 'width'],
+      ['.groupLeading svg', '.leading svg', 'height'],
       // 图标与箭头叠在一起，靠透明度换。
       ['.groupIcon', '.iconIdle', 'opacity'],
       ['.groupChevronClosed', '.chevronHover', 'position'],

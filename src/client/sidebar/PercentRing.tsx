@@ -20,6 +20,7 @@
  * @module dsh-ds-balance/client/sidebar/PercentRing
  */
 
+import type * as React from 'react'
 import type { DotState, RingMarker } from '../model.ts'
 import css from './PercentRing.module.css'
 
@@ -138,7 +139,7 @@ export function PercentRing({
   marker = null,
   ratio = 1,
   size = 18,
-}: PercentRingProps): JSX.Element {
+}: PercentRingProps): React.JSX.Element {
   const clamped = Number.isFinite(ratio) ? Math.min(1, Math.max(0, ratio)) : 1
   return (
     <svg

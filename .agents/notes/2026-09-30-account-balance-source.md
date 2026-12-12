@@ -23,6 +23,8 @@
 - 存储域规则：**域版本与 spec 不一致时 open 直接 `version-mismatch` 拒开** —— 抬版本等于让旧账本打不开，
   所以取值的扩展只能「只增不改」。
 - npm 三条线上都有 `@deepseek-ai/dsh-deepseek-account-platform`（不与 plugin-manager 那个「某条线没版本」的坑同形）。
+  **2026-12-13 更正**：那个包随宿主 0.3.0-rc.1 改名为 `@deepseek-ai/dsh-deepseek-account`
+  （旧名在那一版的宿主树里已不存在）→ [换线那条](2026-12-13-host-line-forward.md)。
 
 ## 决策
 
@@ -40,7 +42,8 @@
    与标题合成一组占左端（这一行是 space-between 的两端布局，三个并列子元素会把标签推到行中间）。
    **括号属于词典**（中文全角、英文半角带空格），代码只做拼接；`state.noKey` 改成凭据中立措辞。
 7. **声明面**：按本仓依赖判据第二条（消费它提供的服务 → 必须 peer），
-   `@deepseek-ai/dsh-deepseek-account-platform` 进 `peerDependencies`（+ 同版本 dev），运行时仍用 `ctx.inject` 把门降级。
+   账号包进 `peerDependencies`（+ 同版本 dev），运行时仍用 `ctx.inject` 把门降级。
+   （包名以 `package.json` 为准：2026-12-13 起是 `@deepseek-ai/dsh-deepseek-account`。）
 8. **存储只放宽枚举、不抬域版本**：`source` 从 `z.literal('deepseek-http')` 放宽成 `z.enum([...])`。
 9. **展示 / 刷新 / 标签必须指同一条**：哪条把数字交出去，`active` 就是哪条（`mark(served)`）——
    展示账号的数字、标签就写「账号登录」、调度与手动刷新也刷账号。三者分家的界面是「精神分裂」。

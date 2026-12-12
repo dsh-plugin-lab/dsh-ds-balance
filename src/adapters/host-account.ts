@@ -4,66 +4,49 @@
  * 这是**可选**接缝：`apply` 里由 `ctx.inject(['deepseekAccount'], …)` 把门，服务缺席时整个对象
  * 不存在，插件退回只看 API Key。
  *
- * 服务面用**鸭子类型**收窄而不是 import 宿主类型：`ctx.deepseekAccount` 的类型来自
- * `@deepseek-ai/dsh-deepseek-account`，而运行时提供方是 `-account-platform` —— 引类型要多挂一个包，
- * 而这里只用到三个方法。运行期关系由 `ctx.inject` 表达，声明面由 `peerDependencies` 表达。
+ * 服务面**直接引宿主 `@deepseek-ai/dsh-deepseek-account` 的真类型**，不手抄一份：
+ * 那个包本来就在 `peerDependencies` + `devDependencies` 里（我们消费它提供的服务，见根
+ * `AGENTS.md` 的「依赖写在 peer 还是 dev」），所以引类型**不新增任何依赖边**；
+ * 而手抄的那份在宿主改字段时**不会**编译报错，只会静默漂 —— 真类型的价值正在这里。
+ *
+ * 这里仍有一层**运行期**收窄：`ctx.inject` 只保证「服务到了」，服务对象本身从 `unknown` 收成
+ * {@link HostAccountFace}，方法是否真在由 `apply` 那边的形状守卫兜住。
  * @module dsh-ds-balance/adapters/host-account
  */
 
-import type { AccountBalance, AccountWallet } from '../domain/account.js'
+import type {
+  AccountClientMetadata,
+  AccountDetails,
+  DeepSeekAccount,
+} from '@deepseek-ai/dsh-deepseek-account'
+import type { AccountBalance } from '../domain/account.js'
 import { UpstreamError, describeError } from '../domain/errors.js'
 import type { AccountIdentity, AccountSource } from '../ports/account.js'
 import type { Logger } from '../ports/logger.js'
 
-/** 宿主单次余额查询的结果形状（对齐 `AccountDetails['balance']`）。 */
-export type HostAccountBalance =
-  | {
-      readonly status: 'ready'
-      readonly value: readonly AccountWallet[]
-      readonly bonusWallets: readonly AccountWallet[]
-    }
-  | { readonly status: 'failed' }
+/** 宿主单次余额查询的结果形状（`AccountDetails['balance']`）。 */
+export type HostAccountBalance = AccountDetails['balance']
 
-/** 宿主为这次调用要的客户端标识（对齐 `AccountClientMetadata`）。 */
-export interface HostAccountClient {
-  readonly version: string
-  readonly locale: string
-  readonly timezoneOffsetSeconds: number
-}
+/** 宿主为这次调用要的客户端标识（`AccountClientMetadata`）。 */
+export type HostAccountClient = AccountClientMetadata
+
+/** 宿主账号资料查询的结果形状（`AccountDetails['profile']`）。 */
+export type HostAccountProfile = AccountDetails['profile']
 
 /**
- * 宿主账号资料查询的结果形状（对齐 `AccountDetails['profile']`）。
+ * 宿主账号服务的最小面：只取本插件真的会调的那四个方法。
  *
- * 只声明本插件真的会读的三个字段：名字、头像、脱敏联系方式。
- * 宿主还会给 `id`，但账号 id 走 {@link HostAccountFace.getPlatformSession} 那条路
- * （它不发起请求），所以这里不声明。
- */
-export type HostAccountProfile =
-  | {
-      readonly status: 'ready'
-      readonly value: {
-        readonly name?: string | null
-        readonly avatarUrl?: string | null
-        readonly contact?: string | null
-      }
-    }
-  | { readonly status: 'failed' }
-
-/**
- * 宿主账号服务的最小面。
- *
- * 四个方法的语义逐字对齐宿主 `DeepSeekAccount` 的公开面；`null` 一律表示**此刻没有可用账号**
- * （未登录，或凭据在查询途中被换掉），不是「余额为零」。
+ * 用 `Pick` 而不是整个 `DeepSeekAccount`：那是个带登录流程、通知流、配置的完整服务类，
+ * 整个引进来会让人以为我们也消费那些面。四个方法的语义逐字对齐宿主；`null` 一律表示
+ * **此刻没有可用账号**（未登录，或凭据在查询途中被换掉），不是「余额为零」。
  *
  * **`getProfile` 每次都会真打 Platform**（宿主实现里只有「上一次失败」才用同一 grant 的
  * 缓存兜底），所以调用方必须缓存它的结果 —— 界面渲染一次问一次是不行的。
  */
-export interface HostAccountFace {
-  getState(): Promise<{ readonly status?: string } | undefined>
-  getProfile(client: HostAccountClient): Promise<HostAccountProfile | null>
-  getBalance(client: HostAccountClient): Promise<HostAccountBalance | null>
-  getPlatformSession(): Promise<{ readonly userId?: string | null } | null>
-}
+export type HostAccountFace = Pick<
+  DeepSeekAccount,
+  'getState' | 'getProfile' | 'getBalance' | 'getPlatformSession'
+>
 
 /** 构造参数。 */
 export interface HostAccountOptions {

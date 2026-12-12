@@ -443,8 +443,8 @@ export function apply(ctx: ClientContext): void {
     )
   })
   ctx.inject(['layout'], (layoutCtx) => {
-    // 鸭子类型收窄：宿主可能是旧版本或换了实现（本仓不装 ui-layout、不 import 它的类型），
-    // 读不到 layout 或长得不对时同样什么都不做 —— 没图标，好过点了会炸。
+    // 鸭子类型收窄：宿主可能是旧版本或换了实现，读不到 layout 或长得不对时同样什么都不做
+    // —— 没图标，好过点了会炸。
     if (!('layout' in layoutCtx)) return
     const face = layoutCtx.layout
     if (typeof face !== 'object' || face === null) return
@@ -455,7 +455,16 @@ export function apply(ctx: ClientContext): void {
     layoutCtx.effect(
       () =>
         pluginsNavigation.attachPanel(() => {
-          selectPanel(PLUGINS_PANEL_ID)
+          // id 只能手写（宿主 `ui-layout` 的 `PANEL_ID` 是别的插件包的值导出，跨插件值导入是红线）。
+          // 断言成 `selectPanel` **自己的形参类型** —— 宿主那份定义是 `MainPanelId | null`
+          // （`ui-layout/src/client/service.ts` 的 brand，运行时就是个字符串）。
+          //
+          // **今天它是空转的，别当成已在生效的护栏**：本仓的源码不 import `ui-layout`，
+          // 宿主那条模块增强就不会进程序 ⇒ `ctx.layout` 在这里是未声明的键（`'layout' in` 收窄成
+          // `unknown`）⇒ 经过 `Function.prototype.bind` 之后 `selectPanel` 是 `any`，
+          // 手写字符串本来就过得去。实测：把这一行改回裸字面量，三面 typecheck 仍全绿。
+          // 留着它的理由是「等那份类型进程序时判据自己就位」—— 届时它就是真断言。
+          selectPanel(PLUGINS_PANEL_ID as Parameters<typeof selectPanel>[0])
         }),
       'ds-balance: plugins panel navigation',
     )

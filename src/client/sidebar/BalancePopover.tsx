@@ -9,7 +9,7 @@
  * @module dsh-ds-balance/client/sidebar/BalancePopover
  */
 
-import type { RefObject } from 'react'
+import type * as React from 'react'
 import {
   Button,
   FishLogo,
@@ -105,8 +105,14 @@ export interface BalancePopoverProps {
    * 按兼容性硬约束两种语言下都照原文给，所以刻意不进双语词典。
    */
   configSlotWarning: string | null
-  /** 面板自身的引用：外部点击判定用它算「内部」（定位不读它，坐标全在 CSS 里）。 */
-  panelRef: RefObject<HTMLElement>
+  /**
+   * 面板自身的引用：外部点击判定用它算「内部」（定位不读它，坐标全在 CSS 里）。
+   *
+   * `| null` 是 React 19 的类型语义：`RefObject<T>` 现在是 `{ current: T }`，
+   * `current` 不再自动带 `null`，而 `useRef<HTMLElement>(null)` 给的正是
+   * `RefObject<HTMLElement | null>`。18 那套写法在这里会报 TS2322（本轮实红）。
+   */
+  panelRef: React.RefObject<HTMLElement | null>
   /** 刷新回调。 */
   onRefresh: () => void
   /** 「改用 X」回调。 */
@@ -142,7 +148,7 @@ export interface PluginsAction {
  * @param props - 选择结果、时间、刷新状态、面板 ref 与三个动作回调。
  * @returns 浮层元素。
  */
-export function BalancePopover(props: BalancePopoverProps): JSX.Element {
+export function BalancePopover(props: BalancePopoverProps): React.JSX.Element {
   const {
     t,
     selection,

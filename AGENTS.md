@@ -35,8 +35,8 @@
   两份语言文件的键集、门面引用与「图标必须与圆环同形」在 [test/redlines.test.ts](test/redlines.test.ts)。
 - 颜色只由后端 `severity` 决定；前端读阈值的唯一去处是圆环弧长，且只读 `warn`、只当刻度
 - 样式只用 CSS Modules + `--dsw-alias-*`；禁 Tailwind、禁组件库、禁字面色值
-- **所有 `@deepseek-ai/dsh-*` 声明与 `engines.dsh` 逐字相同**（同形状、同区间、逐字符）。两份声明自相矛盾说明抬地板时漏改了一处，而生效的是 `engines.dsh` 那份（宿主只按它判，声明缺席才回退 peer）。抬过三批：2026-09-20（peer 8 条 + 仅 dev 的 2 条）、本次接缝迁移（12 条受管包 + `engines.dsh` 一起改）、2026-10-10（加回旧 RC 族改成两族并集，23 条 + `engines.dsh` 一起改），分别见[决策记录](.agents/notes/2026-09-20-declaration-floor-alignment.md)、[本轮记录](.agents/notes/2026-09-22-settings-seam-migration.md)与[两族那条](.agents/notes/2026-10-10-two-families-declared.md)。红线在 [test/redlines.test.ts](test/redlines.test.ts)。
-- **声明面是若干个族（`||`）的并集**：2026-10-19 起承诺三族（具体区间见 `package.json` 的 `engines.dsh`，本文件不抄值），npm 的预发布语义下单区间罩不住（预发布候选只与「同 `major.minor.patch` 且也带预发布段」的比较子匹配）。**加一族要同批改三处**：声明面、[compat.yml](.github/workflows/compat.yml) 矩阵、[scripts/check-declaration.mjs](scripts/check-declaration.mjs) 的目标线 —— 漏最后一处就是「声明了却没验」。换版语义随之是「**保留旧族、只替换目标族**」；巡检矩阵 = **声明面承诺哪些族就测哪些族**（承诺一族 = 声明面加一族 + [compat.yml](.github/workflows/compat.yml) 矩阵加一行；宿主发新族**不**自动进矩阵，是否加承诺人工决定）。
+- **所有 `@deepseek-ai/dsh-*` 声明与 `engines.dsh` 逐字相同**（同形状、同区间、逐字符）。两份声明自相矛盾说明抬地板时漏改了一处，而生效的是 `engines.dsh` 那份（宿主只按它判，声明缺席才回退 peer）。抬过四批：2026-09-20（peer 8 条 + 仅 dev 的 2 条）、2026-09-22 接缝迁移（12 条受管包 + `engines.dsh` 一起改）、2026-10-10（加回旧 RC 族改成两族并集，23 条 + `engines.dsh` 一起改）、2026-12-13（换到宿主当前承诺线上的单族，23 条 + `engines.dsh` + 账号包改名一起改），分别见[决策记录](.agents/notes/2026-09-20-declaration-floor-alignment.md)、[接缝那轮](.agents/notes/2026-09-22-settings-seam-migration.md)、[两族那条](.agents/notes/2026-10-10-two-families-declared.md)与[换线那条](.agents/notes/2026-12-13-host-line-forward.md)。红线在 [test/redlines.test.ts](test/redlines.test.ts)。
+- **声明面是若干个族（`||`）的并集**：承诺**几**族、每族的区间一律见 `package.json` 的 `engines.dsh`（本文件不抄值；2026-12-13 起是单族），npm 的预发布语义下单区间罩不住（预发布候选只与「同 `major.minor.patch` 且也带预发布段」的比较子匹配）。**加一族要同批改三处**：声明面、[compat.yml](.github/workflows/compat.yml) 矩阵、[scripts/check-declaration.mjs](scripts/check-declaration.mjs) 的目标线 —— 漏最后一处就是「声明了却没验」。换版语义随之是「**保留旧族、只替换目标族**」；巡检矩阵 = **声明面承诺哪些族就测哪些族**（承诺一族 = 声明面加一族 + [compat.yml](.github/workflows/compat.yml) 矩阵加一行；宿主发新族**不**自动进矩阵，是否加承诺人工决定）。
 - **依赖写在 peer 还是 dev，判据是「我们与它的关系」，不是它住在哪一侧** —— 两类，缺一类就会出事：
   - **只做类型面（module augmentation）、我们不消费它提供的服务** → 只写 `devDependencies`。目前是
     `@deepseek-ai/dsh-client-ui-plugin-manager`（模块增强）与 `@deepseek-ai/cordis-plugin-loader`（`loader/volatile-update` 的事件键声明）。
@@ -107,12 +107,6 @@
   它是「无长度约束的数组」，正是 zod 那条安全告警描述的形状。加了能从**数据侧**消掉那条路径，
   完全不用碰 zod 版本；代价是改域 schema（`version` 与老数据兼容）、要定档再发版。
   背景与它为什么没跟安全补丁一起做 → [决策记录](.agents/notes/2026-11-06-zod-pin.md) 的「替代方案 ①」。
-- [ ] **抬下限：把声明面接到宿主当前承诺线上** —— 宿主的承诺线已经往前走，而声明面还停在更早的族，
-  所以 `pnpm run check:declaration` 现在对 `next` 就是红的（每条声明都罩不住，不只一条）。
-  按「加一族要同批改三处」走：声明面、[compat.yml](.github/workflows/compat.yml) 矩阵、
-  [scripts/check-declaration.mjs](scripts/check-declaration.mjs) 的 `TRACKED_LINES`。
-  线名、现有各族的区间与逐条判定一律现查（`node scripts/compat-swap.mjs check` /
-  `pnpm run check:declaration`），**不抄进本文**。
 - [ ] 六条待产品决策的默认值 → [决策记录](.agents/notes/2026-09-17-implementation-deviations.md) 末节
 - [ ] 阶段 7 交付清单：截图 / 录屏需维护者配合
 - [ ] **浮层定位变了（JS 钩子 → CSS 锚点）→ 涉及浮层的门面截图需复核**（`sidebar-popover*.png`）：

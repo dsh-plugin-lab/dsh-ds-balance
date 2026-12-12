@@ -72,7 +72,7 @@ jobs:
           # 版本能满足区间时优先用它 —— 不收窄就会装出混合树，`verify` 报的「假绿」来自这个，
           # 不是宿主不兼容。姊妹仓 dsh-workbuddy-bridge 首跑就是这么红的。
           - line: next
-            only: '--only 0.2.2'
+            only: '--only 0.3.0'
             blocking: true
     name: swap (${{ matrix.line }})
     steps:
@@ -104,9 +104,8 @@ jobs:
       # 跑测试之前必须把清单与锁文件还原成提交时的样子：红线判的是**仓库的声明**，
       # 不是这次临时的收窄形态。[test/redlines.test.ts](test/redlines.test.ts) 的
       # 「每个 @deepseek-ai/dsh-* 区间与 engines.dsh 逐字相同」拿收窄后的清单去比，
-      # 而 `@deepseek-ai/dsh-deepseek-account-platform` **没有跟到承诺线的最新 rc**
-      # （`compat-swap` 的 verify 也如实报它停在旧版），于是它那一族留在旧值上、
-      # 与 `engines.dsh` 不再逐字相同 —— 那条红是判据错位，不是代码有问题（2026-11-13 实红）。
+      # 而 `swap --only` 只收窄其中一部分包 —— 被收窄的那些与 `engines.dsh` 不再逐字相同，
+      # 那条红是判据错位，不是代码有问题（2026-11-13 实红）。
       #
       # **锁文件也必须一起还原**：swap 里的安装会把 `pnpm-lock.yaml` 重写成收窄后的 specifier，
       # 只还原 `package.json` 会让两者对不上，后续每个 `pnpm run <script>` 都会先跑一次依赖校验、
