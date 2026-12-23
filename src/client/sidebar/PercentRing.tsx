@@ -28,7 +28,7 @@ import css from './PercentRing.module.css'
 const VIEW = 16
 
 /**
- * 描边宽度，取官方 `ICON_REGULAR_STROKE` —— 宿主 `ui-primitives/src/icons/index.tsx:21`
+ * 描边宽度，取官方 `ICON_REGULAR_STROKE` —— 宿主 `ui-primitives/src/icons/index.tsx`
  * 的 `ICON_REGULAR_STROKE = 1`（viewBox 单位）。
  *
  * 注释里带出处是**故意的**：svg 上的 `stroke-width` 由 CSS（`PercentRing.module.css`）写，

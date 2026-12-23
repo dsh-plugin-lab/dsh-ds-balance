@@ -44,9 +44,9 @@
 
 ## 上手
 
-**前置**：DSH 跟的是当前那条 RC 线（安装时写明 `@next`）；Node `>= 20`。兼容范围的唯一出处是 [package.json](package.json) 的 `engines.dsh`。
+**前置**：DSH 在 [package.json](package.json) 的 `engines.dsh` 所声明的任一条宿主线上 —— 兼容范围的唯一出处就是那个文件 —— Node `>= 20`。`latest` 落后很多，安装时请写明版本线。
 
-1. 装宿主。`latest` 与 `alpha` 都不是我们声明的那条线，请写明版本线：
+1. 在声明覆盖的线上装宿主。`@next` 跟 RC 线；`@alpha` 跟最新预发布线（实测通过、写进声明后同样在覆盖内；两个 tag 今天各指向什么，跑 `node scripts/compat-swap.mjs check` 现查）：
 
     ```bash
     npm install -g @deepseek-ai/dsh@next
@@ -125,9 +125,9 @@
 
 ## 版本兼容
 
-- **要哪一版宿主**：以 [package.json](package.json) 的 `engines.dsh` 为准 —— 那个范围写明本插件覆盖**哪几条宿主线**（含上限，上限之外不受支持）。需要配置界面就把宿主升到最新那条线：`npm install -g @deepseek-ai/dsh@next`。
+- **要哪一版宿主**：以 [package.json](package.json) 的 `engines.dsh` 为准 —— 那个范围写明本插件覆盖**哪几条宿主线**（含上限，上限之外不受支持）。配置卡片是插件本体的一部分，声明内的任一条线都有它。
 - **声明按线显式枚举**：只承诺 `engines.dsh` 里列出的那几条线；跨到上限之外的新线，要先在 [compat.yml](.github/workflows/compat.yml) 的矩阵里实测过、再把它写进声明，不自动跟着宿主走。**已列线内的补丁版本（含预发布）不需要动声明**。
-- **兼容性是实测出来的**：每周由 [compat.yml](.github/workflows/compat.yml) 在声明的那条宿主线上跑一遍测试，另有一步单独核对声明范围是否还罩得住；承诺线红了会开一条跟踪 issue。结论与处置见 [兼容性](docs/PUBLISHING.md#兼容性)。
+- **兼容性是实测出来的**：每周由 [compat.yml](.github/workflows/compat.yml) 在**声明覆盖的每一条宿主线**上各跑一遍测试，另有一步单独核对声明范围是否还罩得住每条目标线；哪条腿失败都会开跟踪 issue。结论与处置见 [兼容性](docs/PUBLISHING.md#兼容性)。
 
 ## 许可
 

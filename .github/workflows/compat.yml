@@ -8,13 +8,11 @@
 #   swap        —— 真的换线、真的装、真的跑测试。
 #   两者混在一起会互相遮蔽：声明面过期与代码真的跑不起来是两回事。
 #
-# 主次（2026-10-01 改）：**`next` 是承诺线** —— 它就是 RC 线（npm 上没有 `rc` 这个 tag，
-# RC 版本全挂在 `next` 上）。`engines.dsh` 与全部 peer 的下限就写在 package.json 里、
-# 落在这一条线上，宿主在跑的也是这条线。它红了就红、就修。
-# **`alpha` 已停**：换线之后它是**我们已经不支持**的旧线（声明下限在它之上），
-# 继续测等于测一个装不上的宿主。停它的理由与当初停 `next` 的理由同型，只是方向反了过来。
-# 历史决策：.agents/notes/2026-09-20-compat-mainline.md（alpha 升为承诺线）
-# 本次决策：.agents/notes/2026-10-01-track-rc-line.md
+# 主次（2026-10-01 改，2026-12-23 再改）：**承诺的每一族都进矩阵、都阻断** ——
+# 声明面是 `||` 并集，每族各有一条腿；哪一族红了就红、就修。
+# 具体哪几族、各自的 `--only` 前缀只写在矩阵里，矩阵是唯一真源，这里不抄值。
+# 历史决策：.agents/notes/2026-09-20-compat-mainline.md、2026-10-01-track-rc-line.md、
+# 2026-10-10-two-families-declared.md、2026-12-13-host-line-forward.md
 # **版本号不写在这里**（会漂，红线会红），要现查跑：node scripts/compat-swap.mjs check
 #
 # 「只记录」不等于「没人看」：任何一个作业红了都会开或更新**一条固定标题的跟踪 issue**
@@ -67,12 +65,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # 承诺线（RC 族）：红了必须修。
-          # **这条腿也必须收窄**（2026-10-12 实测）：并集区间下，安装器会在 `latest` 指向的
+          # 声明面承诺的每一族各一条腿（与 package.json 的 engines.dsh 一一对应）。
+          # **每条腿都必须收窄**（2026-10-12 实测）：并集区间下，安装器会在 `latest` 指向的
           # 版本能满足区间时优先用它 —— 不收窄就会装出混合树，`verify` 报的「假绿」来自这个，
           # 不是宿主不兼容。姊妹仓 dsh-workbuddy-bridge 首跑就是这么红的。
+          #
+          # 2026-12-23：`alpha` 重新成为承诺族之一（0.4 线），不再是「已停测」的旧线，所以它
+          # 也进矩阵、blocking: true。具体版本号现查 `node scripts/compat-swap.mjs check`。
           - line: next
             only: '--only 0.3.0'
+            blocking: true
+          - line: alpha
+            only: '--only 0.4.0'
             blocking: true
     name: swap (${{ matrix.line }})
     steps:

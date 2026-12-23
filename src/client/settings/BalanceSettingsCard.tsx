@@ -125,7 +125,7 @@ export function BalanceSettingsCard({ t, form: scopedForm }: BalanceSettingsCard
     [],
   )
 
-  // 各组独立展开，不做手风琴：多项同时展开是刻意的（官方 PluginCard.tsx:8-9 的注释）。
+  // 各组独立展开，不做手风琴：多项同时展开是刻意的（官方 PluginCard.tsx 的注释）。
   const toggleGroup = (key: GroupKey): void => {
     setGroupOpen((current) => ({ ...current, [key]: !current[key] }))
   }

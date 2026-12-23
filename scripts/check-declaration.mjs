@@ -45,16 +45,20 @@ export const TRACKED_LINE = 'next'
 /**
  * 巡检要判的**全部目标线**：声明面承诺了哪几族，这里就得判哪几族。
  *
- * 声明面现在是**单族**（`PROMISED_FAMILIES`），所以这里也只有一条；但这条清单不是
- * 「单族」的结论，而是「承诺几族就判几族」的形状 —— 一旦 `PROMISED_FAMILIES` 加回一族，
- * 这里必须同批加一行，否则那一族烂掉没有任何判据会红（「声明了却没验」）。
+ * 声明面是**若干族**的并集（承诺的族一律见 `package.json` 的 `engines.dsh`，这里不抄值）；
+ * 这台清单不是「单族」的结论，而是「承诺几族就判几族」的形状 —— 一旦 `PROMISED_FAMILIES`
+ * 增减一族，这里必须同批改，否则那一族烂掉没有任何判据会红（「声明了却没验」）。
+ * 目前两族都挂在 dist-tag 上（`next` 指 0.3 线，`alpha` 指 0.4 线）。
  *
- * 写法有两种：dist-tag（`next` 指向当前承诺线）与**版本前缀**（这类族实测没有 dist-tag
- * 指向它，只能取该前缀下最高的已发布版本来定位）。区间值一律现查，不抄在这里。
+ * 写法有两种：dist-tag（`next` / `alpha` 指当前的两条承诺线）与**版本前缀**（没有 dist-tag
+ * 指向某族时，按前缀取该族最高的已发布版本来定位）。区间值一律现查，不抄在这里。
  *
  * @type {{ line: string, kind: 'tag' | 'prefix' }[]}
  */
-export const TRACKED_LINES = [{ line: 'next', kind: 'tag' }]
+export const TRACKED_LINES = [
+  { line: 'next', kind: 'tag' },
+  { line: 'alpha', kind: 'tag' },
+]
 
 /** 声明面里的宿主本体：`engines.dsh` 描述的就是它。 */
 const HOST_PACKAGE = '@deepseek-ai/dsh'

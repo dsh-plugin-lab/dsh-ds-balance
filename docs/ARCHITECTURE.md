@@ -91,7 +91,7 @@
 - 配置卡片落点 = `plugins.bundle.config`，**key 逐字就是包名** —— 一个 bundle 一份配置，渲染在它自己的详情页里
   （描述与「包含的组件」之间），于是从插件列表点插件名进去**就是**配置区，不多一次 Configure。
   **这个落点往返过一次**（bundle 槽 → 行槽 → bundle 槽），两次都不是版本问题：行槽的唯一增量是那次点击，
-  而 bundle 槽的座位 props **永远不带 `form`**（宿主两条线上同形，`PluginManagerPage.tsx:584`），
+  而 bundle 槽的座位 props **永远不带 `form`**（宿主各版本同形，`PluginManagerPage.tsx` 的 `renderSlot` 只递 `view` 与 `entryKey`），
   表单只能自己取。两件事都能满足之后，槽的选择就是纯 UX —— 取「直接页面」。
   **卡片的视图档只剩 `page`**：宿主 `slot-contract.ts` 明写 *Bundle configuration renders only `page`*，
   `summary` 只出现在行槽（行缺描述时的回退）。所以那一档连同它的文案一起删了 ——

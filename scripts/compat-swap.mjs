@@ -27,7 +27,10 @@ import { join } from 'node:path'
 /**
  * 只换这一撮。
  * `@deepseek-ai/cordis` 与 `@deepseek-ai/schemastery` 不带 `dsh-` 前缀，
- * 天然落在替换面之外 —— 它们的 next 线比 latest 还旧，换过去等于降级。
+ * 天然落在替换面之外（`check` / `verify` 的受管名只含 `@deepseek-ai/dsh-*`）。
+ * 它们写在 `devDependencies` 里的那一份由 {@link pinDevCompanions} 按目标宿主版本
+ * `dependencies` 里声明的区间一起钉 —— 否则 0.4 线装不到 alpha.3、0.3 线又被 dev 钉的
+ * alpha.3 撞出两份同名包（见该函数注释）。
  */
 const PREFIX = '@deepseek-ai/dsh-'
 
@@ -118,6 +121,62 @@ function swapTargetFamily(families, version) {
   if (formatFamily(next[at]) === formatFamily(after)) return { families: next, changed: false }
   next[at] = after
   return { families: next, changed: true }
+}
+
+/**
+ * 从 npm registry 读一个包的 packument（含 `versions[v].dependencies`）。
+ * swap 要用它读目标宿主版本声明的**伴随官方基础包**（cordis / schemastery / cordis-plugin-loader）。
+ */
+async function packument(name) {
+  const response = await fetch(`https://registry.npmjs.org/${encodeURIComponent(name)}`, {
+    headers: { accept: 'application/vnd.npm.install-v1+json' },
+  })
+  if (!response.ok) throw new Error(`registry 查 ${name} 回了 ${response.status}`)
+  return response.json()
+}
+
+/**
+ * 本次换线时，把本仓**只在 dev 里**的官方基础包（非 `dsh-` 前缀的 `@deepseek-ai/*`）一起钉到
+ * 目标宿主那一版声明的配套区间上。
+ *
+ * 为什么必须改 dev 而不只改 `dsh-*`（2026-12-23 实测）：`@deepseek-ai/dsh` 本体在
+ * `dependencies` 里声明它要的 cordis / schemastery / loader（0.4.0-alpha.1 → `~4.2.2-alpha.3` 等，
+ * 0.3.0-rc.5 → `~4.2.1` / `~3.20.1` / `~1.2.1`）。本仓 dev 为了本地验证 0.4 线把它们钉在
+ * alpha.3；只把 `dsh-*` 换回 0.3 而 dev 仍钉 alpha.3，会与宿主包要的稳定版撞出两份
+ * schemastery → typecheck TS2742（`src/config.ts` 的 `Config` 推不出类型）。反过来只钉稳定版就
+ * 测不到 0.4（同仓 `2026-12-13-host-line-forward.md` 的同一条坑）。
+ *
+ * 只动 `devDependencies` 里声明的那些官方基础包（cordis / schemastery / cordis-plugin-loader 等）；
+ * `peerDependencies` 一律不动 —— peer 是跨宿主线的兼容承诺（并集），不属于本次收窄。
+ * 宿主 `dependencies` 里没声明的伴随包（或不是 dev 里的包）原样不动。
+ * 抽成纯函数是为了让 selftest 能执行它（不联网）。
+ * @param manifest - 待改写的 package.json（就地修改）。
+ * @param hostDependencies - 目标宿主版本（`@deepseek-ai/dsh@<hostVersion>`）的 `dependencies`。
+ * @returns 实际改写的处数。
+ */
+function pinDevCompanions(manifest, hostDependencies) {
+  const dev = manifest.devDependencies
+  if (dev === undefined || dev === null) return 0
+  let touched = 0
+  const hostDeps = hostDependencies ?? {}
+  for (const [name, declared] of Object.entries(dev)) {
+    if (!name.startsWith('@deepseek-ai/') || name.startsWith(PREFIX)) continue
+    const wanted = hostDeps[name]
+    if (typeof wanted !== 'string') continue
+    // 宿主声明必须是本脚本认得的形状；认不出宁可不动（别悄悄写进一个坏区间）。
+    try {
+      parseFamilies(wanted)
+    } catch {
+      continue
+    }
+    if (declared === wanted) continue
+    console.log(
+      `devDependencies: ${name} ${declared} -> ${wanted}（跟随目标宿主 @deepseek-ai/dsh 声明）`,
+    )
+    dev[name] = wanted
+    touched += 1
+  }
+  return touched
 }
 
 /** 从族列表里删掉下限版本以 `prefix` 开头的那一族（`--drop`）。找不到不报错（幂等）。 */
@@ -382,11 +441,25 @@ async function swap(line, dropPrefix, onlyPrefix) {
 
   const touched = applyPlan(manifest, plan, hostVersion, dropPrefix, onlyPrefix)
 
-  if (touched === 0) {
+  // 伴随的官方基础包（cordis / schemastery / cordis-plugin-loader）只钉在 dev 里：
+  // 换到哪条线，就把 dev 钉到那条线的宿主所声明的那一版（理由见函数注释）。
+  let companionsTouched
+  try {
+    const hostMeta = await packument(HOST_PACKAGE)
+    const hostDeps = hostMeta.versions?.[hostVersion]?.dependencies
+    companionsTouched = pinDevCompanions(manifest, hostDeps)
+  } catch (error) {
+    console.error(`读 ${HOST_PACKAGE}@${hostVersion} 的声明失败：${error.message}`)
+    return 1
+  }
+
+  if (touched === 0 && companionsTouched === 0) {
     console.log(`已经是 ${line} 线的版本，package.json 未改动。`)
   } else {
     writeFileSync('package.json', JSON.stringify(manifest, null, 2) + '\n')
-    console.log(`\npackage.json 改了 ${touched} 处。回滚：git checkout package.json pnpm-lock.yaml`)
+    console.log(
+      `\npackage.json 改了 ${touched + companionsTouched} 处（受管声明 ${touched} 处 + 伴随 dev ${companionsTouched} 处）。回滚：git checkout package.json pnpm-lock.yaml`,
+    )
   }
 
   console.log(
@@ -642,6 +715,53 @@ function selftest() {
     failed += 1
   } else {
     console.log('PASS  --only 0.1.7 收窄成单族（>=0.1.7-rc.2 <0.1.8-0，两边同改）')
+    passes += 1
+  }
+
+  // 伴随官方基础包：swap 目标族时只改**只在 dev 里**的伴随包，且区间逐字取目标宿主版本声明的
+  // 那一份；peer 并集与 `dsh-*` 不动。2026-12-23 实测：不改 dev 的 cordis/schemastery 会让
+  // 0.3 腿与 0.4 腿的宿主包撞出两份同一依赖（typecheck TS2742）。
+  const companionSample = {
+    engines: { dsh: '^0.3.0-rc.1 || ^0.4.0-alpha.1', node: '>=20' },
+    peerDependencies: {
+      '@deepseek-ai/cordis': '^4.2.0 || ~4.2.2-alpha.3',
+      '@deepseek-ai/schemastery': '^3.20.0 || ~3.20.2-alpha.3',
+      '@deepseek-ai/dsh-credentials': '^0.3.0-rc.1 || ^0.4.0-alpha.1',
+    },
+    devDependencies: {
+      '@deepseek-ai/cordis': '~4.2.2-alpha.3',
+      '@deepseek-ai/cordis-plugin-loader': '~1.2.2-alpha.3',
+      '@deepseek-ai/schemastery': '~3.20.2-alpha.3',
+      '@deepseek-ai/dsh-credentials': '^0.3.0-rc.1 || ^0.4.0-alpha.1',
+    },
+  }
+  const companionTouched = pinDevCompanions(companionSample, {
+    '@deepseek-ai/cordis': '~4.2.1',
+    '@deepseek-ai/schemastery': '~3.20.1',
+    '@deepseek-ai/cordis-plugin-loader': '~1.2.1',
+  })
+  const companionOk =
+    companionTouched === 3 &&
+    companionSample.devDependencies['@deepseek-ai/cordis'] === '~4.2.1' &&
+    companionSample.devDependencies['@deepseek-ai/schemastery'] === '~3.20.1' &&
+    companionSample.devDependencies['@deepseek-ai/cordis-plugin-loader'] === '~1.2.1' &&
+    companionSample.peerDependencies['@deepseek-ai/cordis'] === '^4.2.0 || ~4.2.2-alpha.3' &&
+    companionSample.peerDependencies['@deepseek-ai/schemastery'] === '^3.20.0 || ~3.20.2-alpha.3'
+  // 已经是那一版时是空操作（幂等）。
+  const companionAgain = pinDevCompanions(companionSample, {
+    '@deepseek-ai/cordis': '~4.2.1',
+    '@deepseek-ai/schemastery': '~3.20.1',
+    '@deepseek-ai/cordis-plugin-loader': '~1.2.1',
+  })
+  if (!companionOk || companionAgain !== 0) {
+    console.log(
+      `FAIL  伴随 dev 包没有按目标宿主声明钉齐（改了 ${companionTouched} 处，再跑 ${companionAgain} 处）`,
+    )
+    failed += 1
+  } else {
+    console.log(
+      `PASS  伴随 dev 包跟随目标宿主声明（3 处：${companionSample.devDependencies['@deepseek-ai/cordis']} / ${companionSample.devDependencies['@deepseek-ai/schemastery']} / ${companionSample.devDependencies['@deepseek-ai/cordis-plugin-loader']}），peer 并集不动`,
+    )
     passes += 1
   }
 

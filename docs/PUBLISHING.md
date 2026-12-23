@@ -247,7 +247,7 @@ Q0 是这道链上最常被跳过的一问：一个几百行的内部重构，�
 | 工作流 | 触发 | 跑什么 |
 |---|---|---|
 | [ci.yml](../.github/workflows/ci.yml) | 每次推 main 与每个 PR | 锁文件版本校验、typecheck、测试 |
-| [compat.yml](../.github/workflows/compat.yml) | 每周一 02:00 UTC | 声明面先单独判一次（`declaration`，不装任何依赖），再把 `@deepseek-ai/dsh-*` 换到 `next`（RC 线）后重跑 |
+| [compat.yml](../.github/workflows/compat.yml) | 每周一 02:00 UTC | 声明面先单独判一次（`declaration`，不装任何依赖），再按矩阵把 `@deepseek-ai/dsh-*` 换到每条承诺族上重跑（矩阵见该文件，不在这里抄） |
 | [contract.yml](../.github/workflows/contract.yml) | 每周一 01:00 UTC | 打真实上游，核对响应指纹 |
 | [release.yml](../.github/workflows/release.yml) | 手动 | 上面那条发版流程 |
 
@@ -262,57 +262,50 @@ compat 巡检**不阻断任何 PR**（它根本不在 PR 上跑），但**失败
 
 `@deepseek-ai/dsh-*` 的 dist-tag 语义与常规认知不同：
 
-- `next` —— **本插件声明的那条线**（`engines.dsh` 与全部 peer 都写在它上面）。
-  **RC 线就是它**：npm 上**没有 `rc` 这个 tag**，RC 版本全挂在 `next` 上。
-- `alpha` —— 换线之前声明的那条，现在**低于我们的下限**，是我们不支持的旧线。
-- `latest` —— 逐包看指向很旧的版本（宿主本体 `@deepseek-ai/dsh` 上它恰好与 `next` 同值，
-  但那是巧合，**不要照它装**）。
+- **哪条线被承诺**只看 `package.json` 的 `engines.dsh`（并集里的每一族）；`next` / `alpha` 当前各指向什么见
+  `node scripts/compat-swap.mjs check`。npm 上**没有 `rc` 这个 tag**。
+- `latest` —— 逐包看指向很旧的版本（**不要照它装**；即使某时恰好与别的 tag 同值也是巧合）。
 
-**具体版本号不写在这里**：它会漂，抄一次就得手动跟一次。要现查就跑下面这条，
-它读 npm registry 的三条线并逐包打印：
+**具体版本号不写在这里**：它会漂，抄一次就得手动跟一次。要现查就跑：
 
 ```bash
 node scripts/compat-swap.mjs check
 ```
 
-推论有两条：**装依赖必须点名版本线**（跟着 `latest` 走会装到很久以前的版本）；
-哪条线该跟、主次怎么定，见[决策记录](../.agents/notes/2026-10-01-track-rc-line.md)。
+推论：**装依赖必须点名版本线**（跟着 `latest` 走会装到很久以前的版本）。历史决策见
+[2026-10-01-track-rc-line.md](../.agents/notes/2026-10-01-track-rc-line.md) 与
+[2026-12-13-host-line-forward.md](../.agents/notes/2026-12-13-host-line-forward.md)。
 
 compat 巡检红了怎么办：
 
-**矩阵 = 声明面承诺哪些族就测哪些族**，不是宿主发过就自动全测（这是这套流程最容易误解的一点）。
-`next`（承诺线，RC 族）红了就红、就修 —— 声明面判的就是这条线，`swap` 也在它上面换包实跑。
-`alpha` 已停测：换线之后它是我们不支持的旧线，测它等于测一个装不上的宿主。
-判据与恢复条件见[决策记录](../.agents/notes/2026-10-01-track-rc-line.md)。
-
-**声明面里的第二族（旧 RC 族）也进矩阵，但只记录不阻断**（作业级 `continue-on-error`）。
-理由：它是**对外承诺的一部分**（有真实使用者停在那里），不测就是假绿；但它红不阻断 run，
-避免每周打出一封「我们早就不跟的那条旧线坏了」的噪音通知。它红了要**当回事**。
+**矩阵 = 声明面承诺哪些族就测哪些族**，不是宿主发过就自动全测（这是这套流程最容易误解的一点）；
+具体有哪几条腿看 [compat.yml](../.github/workflows/compat.yml)。每条腿都 `blocking: true`：哪一族红了
+就红、就修 —— 并集里每一族都是对外承诺，声明了却不阻断就是假绿。
 
 想**加承诺一个新族**（宿主推出新的 `major.minor.patch` 预发布，我们决定也支持）→ 这是一次
-**手动**动作：① 在 `package.json` 的声明面并集里加一族；② 在 `compat.yml` 的矩阵里加一行；
-两处之后 CI 自动跑那一族。反过来，宿主发了新族但我们不加进声明面 → 那一族就不测。
-矩阵**不是**宿主的发布日历。加族的理由与代价见[决策记录](../.agents/notes/2026-10-10-two-families-declared.md)。
+**手动**动作：① 在 `package.json` 的声明面并集里加一族；② 在 `compat.yml` 的矩阵里加一行（`blocking: true`）；
+③ 在 [scripts/check-declaration.mjs](../scripts/check-declaration.mjs) 的 `TRACKED_LINES` 加对应目标线。
+之后 CI 自动跑那一族。反过来，宿主发了新族但不加进声明面 → 那一族就不测。
+矩阵**不是**宿主的发布日历。
 
 这不算取消守卫：`swap` 内部的 `verify` 会拦「装到旧版本还报绿」。
 
-恢复主次之后，两条线的预期处置是：
-
-- 必绿的那条红了 → **必须修**，说明宿主的新版本破坏了兼容。
-- 只记录的那条红了 → 记录，不改声明。
-
 换线前先跑 `compat-swap check`。`verify` 报「假绿」时，那一轮的测试结果不能信。
+**换版会连伴随基础包一起钉**：`compat-swap.mjs swap` 对 dev 里的 `@deepseek-ai/cordis` / `schemastery` /
+`cordis-plugin-loader` 按目标宿主版本 `dependencies` 的声明改钉（peer 并集不动），否则两族混装会
+typecheck 报两份同名包（TS2742）。为什么这么定见 [2026-12-13-host-line-forward.md](../.agents/notes/2026-12-13-host-line-forward.md)
+的「影响」与 AGENTS 活跃坑。
 
 ### 声明面单独判
 
 `declaration` 作业只读 `package.json` 的声明区间（`engines.dsh` 与三个依赖段里的 `@deepseek-ai/dsh-*`）
-+ 问 npm 被跟的那条线指向什么版本，判**声明还罩不罩得住那条线**。它不装任何依赖，几十秒出结果 ——
++ 问 npm `TRACKED_LINES` 里每条目标线指向什么版本，判**声明还罩不罩得住每条线**。它不装任何依赖，几十秒出结果 ——
 与「换到那条线上还构不构得出来」是两件事，混在一起会互相遮蔽（见 [scripts/README.md](../scripts/README.md)）。
-判据：覆盖不到就是红；被跟的那条线由 [README.md](../README.md) 的「版本兼容」一节点名。
+判据：有任何一条声明罩不住任何一条目标线就是红；README 的「版本兼容」节点名的那条线由红线对齐 `TRACKED_LINE`。
 
 声明是**窄**的：每一族的下限是**我们实测过的那一版**，写成 `>=<下限>`，**不设上限**。
 - 声明面是**若干个族（`||`）的并集**（承诺几族、每族区间一律见
-  [package.json](../package.json) 的 `engines.dsh`，本文不抄值；2026-12-13 起是单族）。
+  [package.json](../package.json) 的 `engines.dsh`，本文不抄值、也不写族数）。
   要同时承诺多族，单区间**罩不住** —— npm 只在同一 `major.minor.patch` 的预发布之间匹配，
   所以必须显式枚举成并集。**每加一族就必须在 [compat.yml](../.github/workflows/compat.yml) 的矩阵里加一条腿，
   并在 [scripts/check-declaration.mjs](../scripts/check-declaration.mjs) 的目标线里加一条** ——

@@ -247,7 +247,7 @@
 }
 
 /* 整行选择型字段：左文字、右控件。结构照抄官方 General 行
-   （packages/client/locale/src/client/LanguageRow.module.css:4-26），
+   （packages/client/locale/src/client/LanguageRow.module.css 的 `.row`），
    行距沿用卡片自己的 12px 节奏。 */
 .row {
   display: flex;

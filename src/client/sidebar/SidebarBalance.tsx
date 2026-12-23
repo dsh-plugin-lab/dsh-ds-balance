@@ -616,7 +616,7 @@ export function SidebarBalance({
 
   // 刻意不写 aria-haspopup="dialog"：
   // 已装的 dsh-usage-statistics-panel 用 button[aria-haspopup="dialog"] 从它自己的
-  // 按钮往上逐层 querySelector 去找设置触发按钮（SidebarEntry.tsx:35-60）。我们和它
+  // 按钮往上逐层 querySelector 去找设置触发按钮（邻居插件的 SidebarEntry.tsx）。我们和它
   // 同在一个槽容器里、注册得又比它晚，那个选择器会在容器这一层先命中我们，
   // 于是点它反而打开了我们的浮层。
   // aria-expanded 表达的是同一个事实（这里会展开一个弹层），且不会被那个启发式命中。

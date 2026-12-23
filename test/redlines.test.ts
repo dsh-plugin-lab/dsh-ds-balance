@@ -38,8 +38,87 @@ function stripComments(source: string): string {
  *
  * 2026-12-13 仍是**一族**，只是那一族从 `0.2.2-rc` 换到 `0.3.0-rc`：宿主的承诺线整体
  * 前移，而 0.2.x 上本插件本来就跑不起来（同上那条理由），所以这是**替换**、不是加族。
+ *
+ * 2026-12-23 加回第二族：0.4.0-alpha.1 上源码零改动、类型与全套测试实测通过，
+ * 按「不破坏 → 保留旧族 + 加新族」的裁定，声明面成为两族并集。
  */
-const PROMISED_FAMILIES = ['^0.3.0-rc.1'] as const
+const PROMISED_FAMILIES = ['^0.3.0-rc.1', '^0.4.0-alpha.1'] as const
+
+/**
+ * 判断 `dev` 这一条 `^` / `~` 单值区间是否整体落在 `branch` 这一条单值区间里。
+ *
+ * 为什么在测试里自己写一小份而不是引 `semver`：`semver` 不是本仓的（直接）依赖，
+ * 引传递包会让测试依赖装树的偶然结果；这里只需要 `^` / `~` 两种算子 + 预发布次序。
+ * 规则与 npm semver 对齐：预发布版本只被「同 major.minor.patch 且也带预发布段」的
+ * 比较子匹配（所以 `~4.2.2-alpha.3` 落在 `^4.2.0` 之外，落在 `~4.2.2-alpha.3` 之内）。
+ */
+type SimpleRange = { op: string; version: string }
+const VERSION_PARTS = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/
+function parseVersion(text: string): { core: [number, number, number]; pre: string[] } {
+  const match = VERSION_PARTS.exec(text)
+  if (match === null) throw new Error(`版本号读不出：${text}`)
+  return {
+    core: [Number(match[1]), Number(match[2]), Number(match[3])],
+    pre: match[4] === undefined ? [] : match[4].split('.'),
+  }
+}
+function comparePre(a: string[], b: string[]): number {
+  if (a.length === 0 && b.length === 0) return 0
+  if (a.length === 0) return 1
+  if (b.length === 0) return -1
+  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+    const x = a[i]
+    const y = b[i]
+    if (x === undefined) return -1
+    if (y === undefined) return 1
+    const xn = /^\d+$/.test(x)
+    const yn = /^\d+$/.test(y)
+    if (xn && yn) {
+      if (Number(x) !== Number(y)) return Number(x) - Number(y)
+    } else if (xn !== yn) {
+      return xn ? -1 : 1
+    } else if (x !== y) {
+      return x < y ? -1 : 1
+    }
+  }
+  return 0
+}
+function compareVersions(a: string, b: string): number {
+  const pa = parseVersion(a)
+  const pb = parseVersion(b)
+  for (let i = 0; i < 3; i += 1) if (pa.core[i] !== pb.core[i]) return pa.core[i]! - pb.core[i]!
+  return comparePre(pa.pre, pb.pre)
+}
+/** `^` / `~` 单值区间展开成 [lower, upper) 两个版本字符串。 */
+function boundsOf(range: SimpleRange): { lower: string; upper: string } {
+  const { core, pre } = parseVersion(range.version)
+  const [x, y, z] = core
+  const text = `${x}.${y}.${z}${pre.length === 0 ? '' : `-${pre.join('.')}`}`
+  if (range.op === '~') return { lower: text, upper: `${x}.${y + 1}.0-0` }
+  if (range.op === '^') {
+    if (x > 0) return { lower: text, upper: `${x + 1}.0.0-0` }
+    if (y > 0) return { lower: text, upper: `0.${y + 1}.0-0` }
+    return { lower: text, upper: `0.0.${z + 1}-0` }
+  }
+  if (range.op === '' || range.op === '=') return { lower: text, upper: `${x}.${y}.${z + 1}-0` }
+  throw new Error(`不认识的算子：${range.op}`)
+}
+function rangeCoveredBy(dev: SimpleRange, branch: SimpleRange): boolean {
+  try {
+    const d = boundsOf(dev)
+    const b = boundsOf(branch)
+    // 预发布匹配规则：dev 的下限带预发布段时，branch 的下限必须带同一元组的预发布段。
+    const devPre = parseVersion(dev.version).pre
+    const branchPre = parseVersion(branch.version).pre
+    if (devPre.length > 0) {
+      if (branchPre.length === 0) return false
+      if (!dev.version.startsWith(branch.version.split('-')[0] ?? '')) return false
+    }
+    return compareVersions(b.lower, d.lower) <= 0 && compareVersions(d.upper, b.upper) <= 0
+  } catch {
+    return false
+  }
+}
 
 describe('依赖分层', () => {
   it('@deepseek-ai/* 绝不进 dependencies', () => {
@@ -48,19 +127,60 @@ describe('依赖分层', () => {
     expect(official).toEqual([])
   })
 
-  it('每个 @deepseek-ai/* 平台包都同时在 peer 与 dev，且版本逐条相等', () => {
+  it('每个 @deepseek-ai/* 平台包都同时在 peer 与 dev：dsh-* 逐字相同，伴随基础包 dev 单值且被 peer 并集恰好一族满足', () => {
     // 版本相等不是洁癖：peer 与 dev 一旦漂开，本地类型检查通过的版本与
     // 声明给使用者的版本就不是同一个，红线会假绿。2026-09-20 起从「存在」升级为「相等」。
     // 例外：只做类型面依赖、不需要宿主在运行时提供的包可以只留 dev ——
     // 目前只有 @deepseek-ai/dsh-client-ui-plugin-manager（它只提供 module augmentation，
     // 且运行时关系由 dsh.client.inject 表达）。见 .agents/notes/2026-09-20-plugin-manager-dependency-kind.md。
+    //
+    // 有意的例外（2026-12-23，0.4 适配；Lead 裁决 A）—— 只针对非 `dsh-` 前缀的官方基础包
+    // （cordis / schemastery）：peer 是跨宿主线的兼容承诺（并集）；dev 是本仓当前验证的那条线，
+    // 由 `compat-swap.mjs swap` 按目标宿主版本 `dependencies` 里声明的配套区间改钉
+    // （0.4 → `~4.2.2-alpha.3`、0.3 → `~4.2.1`；peer 不随 swap 动 —— 见 pinDevCompanions）。
+    // pnpm 对并集总选稳定版，写并集就装不到 0.4 所需的 alpha 线；所以判据是「dev 是单值区间，
+    // 且其版本被 peer 并集里恰好一族满足」，**不再要求** dev 与 peer 字面相等。
+    // 宿主门那一族（`@deepseek-ai/dsh-*`）继续逐字相同。
     const peers = Object.keys(pkg.peerDependencies ?? {}).filter((name) =>
       name.startsWith('@deepseek-ai/'),
     )
     const devs = pkg.devDependencies ?? {}
     for (const name of peers) {
       expect(devs[name], `${name} 缺 devDependency，本地类型检查会挂`).toBeTruthy()
-      expect(devs[name], `${name} 的 peer 与 dev 版本不一致`).toBe(pkg.peerDependencies[name])
+      if (name.startsWith('@deepseek-ai/dsh-')) {
+        expect(devs[name], `${name} 的 peer 与 dev 版本不一致`).toBe(pkg.peerDependencies[name])
+        continue
+      }
+      const branches = pkg.peerDependencies[name]!.split('||')
+        .map((branch) => branch.trim())
+        .filter((branch) => branch !== '')
+      expect(branches.length, `${name} 的 peer 应是并集（跨宿主线的兼容承诺）`).toBeGreaterThan(1)
+      expect(devs[name]!.includes('||'), `${name} 的 dev 应单值钉到本仓验证的线，不写并集`).toBe(
+        false,
+      )
+      const versionOf = (range: string): { op: string; version: string } => {
+        const match = /^(>=|<=|>|<|=|\^|~)?\s*(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/.exec(range)
+        expect(match, `${name} 的区间形状不认识（应只含 ^ / ~ / 精确版）：${range}`).not.toBeNull()
+        return { op: match?.[1] ?? '', version: match?.[2] ?? '' }
+      }
+      const devRange = versionOf(devs[name]!)
+      expect(devRange.op === '^' || devRange.op === '~', `${name} 的 dev 应写成 ^ 或 ~ 区间`).toBe(
+        true,
+      )
+      const hits = branches.filter((branch) => {
+        const declared = versionOf(branch)
+        return rangeCoveredBy(devRange, declared)
+      })
+      expect(hits.length, `${name} 的 dev ${devs[name]} 应被 peer 并集恰好一族满足`).toBe(1)
+    }
+    // 只声明在 dev 里的官方基础包（如 cordis-plugin-loader）没有 peer 并集可对齐；
+    // 它同样是本仓验证的那条线，必须是单值（不写并集，否则 pnpm 会挑稳定版）。
+    for (const [name, range] of Object.entries(devs)) {
+      if (!name.startsWith('@deepseek-ai/') || name.startsWith('@deepseek-ai/dsh-')) continue
+      if (name in (pkg.peerDependencies ?? {})) continue
+      expect(range.includes('||'), `${name} 只在 dev 里，应单值钉到本仓验证的线，不写并集`).toBe(
+        false,
+      )
     }
   })
 
@@ -505,8 +625,8 @@ describe('设置接缝', () => {
   })
 
   it('BUNDLE_CONFIG_KEY 字面量逐字等于 package.json 的 name（槽 key 取包名）', () => {
-    // 宿主按包名索引这一格（slot-contract 对该槽的说明 + config-ledger.ts:51 的
-    // keysOf('plugins.bundle.config') + PluginManagerPage.tsx:1269 的
+    // 宿主按包名索引这一格（slot-contract 对该槽的说明 + config-ledger.ts 的
+    // keysOf('plugins.bundle.config') + PluginManagerPage.tsx 的
     // configured={ledger.bundles.has(openPkg.name)}）。
     // 客户端把它写成字面量（产物里要能照字面找到这个键，见 artifacts.test.ts；
     // 浏览器半体不 import package.json），所以真源对账在这里做。
@@ -531,7 +651,7 @@ describe('设置接缝', () => {
   })
 
   it('configForms.get() 的实参是 ENTRY_ID（设置命名空间，不是槽 key）', () => {
-    // 宿主 formFor 只认 describe 镜像里存在的设置命名空间（PluginManagerPage.tsx:1123 的
+    // 宿主 formFor 只认 describe 镜像里存在的设置命名空间（PluginManagerPage.tsx 的
     // `if (!configurations?.some(view => view.ns === id)) return undefined`），
     // 传成槽 key 就是「拿不到 form」—— 两者今天同串，靠这条钉住它用的是哪个常量。
     expect(readFileSync('src/client/index.tsx', 'utf8')).toContain(
@@ -718,14 +838,14 @@ describe('圆环几何', () => {
 
   it('网格与笔画等于官方图标的那两条（viewBox 16 / ICON_REGULAR_STROKE = 1）', () => {
     // 口径的出处是宿主源码，不是我们自己定的数：
-    // ui-primitives/src/icons/index.tsx:21 的 ICON_REGULAR_STROKE = 1，
+    // ui-primitives/src/icons/index.tsx 的 ICON_REGULAR_STROKE = 1，
     // 且每个 Icon*Artwork 都写 viewBox="0 0 16 16"。官方改网格时这条会红 —— 那正是要的。
     expect(numberOf('VIEW'), 'viewBox 边长').toBe(16)
     expect(numberOf('STROKE'), '笔画（viewBox 单位）').toBe(1)
   })
 
   it('环在网格里的比例与官方 ContextMeter 同构，外径落在字形跨度里', () => {
-    // 官方那套（宿主 ui-conversation/.../ContextMeter.tsx:17-19）：viewBox 14、RADIUS 5.5、
+    // 官方那套（宿主 ui-conversation/.../ContextMeter.tsx）：viewBox 14、RADIUS 5.5、
     // stroke 2 ⇒ 半径 = 边长/2 − 圆留白 − 笔画/2 = 7 − 0.5 − 1 = 5.5，墨迹外径 13 落在 14 的格里。
     // 本仓换到 16 的官方图标网格后必须**用同一个公式**，否则「同网格」只是嘴上说说：
     // 漏掉 − 笔画/2 那一项，墨迹就会比邻居的框粗出去一圈（这条断言就是为它写的）。
