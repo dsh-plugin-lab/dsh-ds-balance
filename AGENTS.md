@@ -8,14 +8,15 @@
   发布走 [release.yml](.github/workflows/release.yml)（Trusted Publishing，带 provenance）；
   产物一致性的判据与落点见下面「产物的发布后复核」。
   **本文档此前抄了「已发布 2.1.1」与逐版流水，落后了两版** —— 这就是不抄的理由。
-- `pnpm run check:release` 当前 0 失败。
+- `pnpm run check:release` 应该 0 失败（不抄当时结论：跑它）。
 - 装法只有一条：`dsh plugin --profile <profile> add dsh-ds-balance`（或源码路径）—— 包内声明了 bundle 层，安装器自己会写进 `dsh.profile.bundles`。**不要再手写 patch 行**，见下面的活跃坑。
 - 运行形态：装进某个 dsh profile 的 `node_modules`，由该 profile 的 `dsh.profile.bundles` 装载（bundle 层来自包内的 `cordis.patch.yml`）。
-  **跟的是哪条宿主线**：**RC 线**，dist-tag 是 `next`（npm 上**没有 `rc` 这个 tag**）。
-  声明下限、`TRACKED_LINE`、README 的安装命令**三处同名**，由 [test/redlines.test.ts](test/redlines.test.ts) 守住。
+  **跟的是哪些宿主线**：**承诺族见 `package.json` 的 `engines.dsh`**（本文件不抄值）；声明面
+  承诺的每一族都在 `compat.yml` 的矩阵里各有一条腿。声明面、[scripts/check-declaration.mjs](scripts/check-declaration.mjs)
+  的目标线与矩阵**三处同步**，由 [test/redlines.test.ts](test/redlines.test.ts) 守住。
   换线的事实、替代方案与代价见[决策记录](.agents/notes/2026-10-01-track-rc-line.md)；版本号一律现查，不抄。
-- **面板深链的落点是两档，措辞跟着分档**：宿主在 RC 线上于 ui-plugin-manager 里 provide 了
-  `pluginNavigation.openBundle(包名)`（alpha 线没有这条服务）。特征检测到该服务就
+- **面板深链的落点是两档，措辞跟着分档**：宿主在 ui-plugin-manager 里 provide 了
+  `pluginNavigation.openBundle(包名)`（更早的线没有这条服务）。特征检测到该服务就
   `openBundle(BUNDLE_CONFIG_KEY)`，服务缺席或调用抛错退回 Plugins 列表 ——
   见 [src/client/index.tsx](src/client/index.tsx) 的两个 `ctx.inject` 与 `createPluginsNavigation`。
   **「服务在不在」是运行期事实，不是仓库事实**：装上更早的一条 rc 时那条服务不在，
@@ -35,16 +36,17 @@
   两份语言文件的键集、门面引用与「图标必须与圆环同形」在 [test/redlines.test.ts](test/redlines.test.ts)。
 - 颜色只由后端 `severity` 决定；前端读阈值的唯一去处是圆环弧长，且只读 `warn`、只当刻度
 - 样式只用 CSS Modules + `--dsw-alias-*`；禁 Tailwind、禁组件库、禁字面色值
-- **所有 `@deepseek-ai/dsh-*` 声明与 `engines.dsh` 逐字相同**（同形状、同区间、逐字符）。两份声明自相矛盾说明抬地板时漏改了一处，而生效的是 `engines.dsh` 那份（宿主只按它判，声明缺席才回退 peer）。抬过四批：2026-09-20（peer 8 条 + 仅 dev 的 2 条）、2026-09-22 接缝迁移（12 条受管包 + `engines.dsh` 一起改）、2026-10-10（加回旧 RC 族改成两族并集，23 条 + `engines.dsh` 一起改）、2026-12-13（换到宿主当前承诺线上的单族，23 条 + `engines.dsh` + 账号包改名一起改），分别见[决策记录](.agents/notes/2026-09-20-declaration-floor-alignment.md)、[接缝那轮](.agents/notes/2026-09-22-settings-seam-migration.md)、[两族那条](.agents/notes/2026-10-10-two-families-declared.md)与[换线那条](.agents/notes/2026-12-13-host-line-forward.md)。红线在 [test/redlines.test.ts](test/redlines.test.ts)。
-- **声明面是若干个族（`||`）的并集**：承诺**几**族、每族的区间一律见 `package.json` 的 `engines.dsh`（本文件不抄值；2026-12-13 起是单族），npm 的预发布语义下单区间罩不住（预发布候选只与「同 `major.minor.patch` 且也带预发布段」的比较子匹配）。**加一族要同批改三处**：声明面、[compat.yml](.github/workflows/compat.yml) 矩阵、[scripts/check-declaration.mjs](scripts/check-declaration.mjs) 的目标线 —— 漏最后一处就是「声明了却没验」。换版语义随之是「**保留旧族、只替换目标族**」；巡检矩阵 = **声明面承诺哪些族就测哪些族**（承诺一族 = 声明面加一族 + [compat.yml](.github/workflows/compat.yml) 矩阵加一行；宿主发新族**不**自动进矩阵，是否加承诺人工决定）。
+- **所有 `@deepseek-ai/dsh-*` 声明与 `engines.dsh` 逐字相同**（同形状、同区间、逐字符）。两份声明自相矛盾说明抬地板时漏改了一处，而生效的是 `engines.dsh` 那份（宿主只按它判，声明缺席才回退 peer）。历次抬地板（2026-09-20 起）与各自理由见[决策记录](.agents/notes/)（抬地板条目都在题目里）。红线在 [test/redlines.test.ts](test/redlines.test.ts)。
+- **声明面是若干个族（`||`）的并集**：承诺**几**族、每族的区间一律见 `package.json` 的 `engines.dsh`（本文件不抄值；也**不写「单族 / 两族」这种会立刻过期的计数**）。npm 的预发布语义下单区间罩不住（预发布候选只与「同 `major.minor.patch` 且也带预发布段」的比较子匹配）。**加一族要同批改三处**：声明面、[compat.yml](.github/workflows/compat.yml) 矩阵、[scripts/check-declaration.mjs](scripts/check-declaration.mjs) 的目标线 —— 漏最后一处就是「声明了却没验」。换版语义随之是「**保留旧族、只替换目标族**」；巡检矩阵 = **声明面承诺哪些族就测哪些族**（承诺一族 = 声明面加一族 + [compat.yml](.github/workflows/compat.yml) 矩阵加一行；宿主发新族**不**自动进矩阵，是否加承诺人工决定）。
+- **官方基础包（不带 `dsh-` 前缀的 `@deepseek-ai/cordis` / `schemastery` / `cordis-plugin-loader`）的 peer 与 dev 不同**：peer 是跨宿主线的兼容承诺（并集）；dev 是本仓当前验证的那条线，单值钉到目标宿主版本 `dependencies` 里声明的配套区间。pnpm 对并集总选稳定版，写并集就装不到 0.4 所需的 alpha 线。`compat-swap.mjs swap` 会把 dev 的伴随包按目标宿主声明一起改钉（peer 不动）。红线在 [test/redlines.test.ts](test/redlines.test.ts)（判「dev 单值且被 peer 并集恰好一族满足」）。
 - **依赖写在 peer 还是 dev，判据是「我们与它的关系」，不是它住在哪一侧** —— 两类，缺一类就会出事：
   - **只做类型面（module augmentation）、我们不消费它提供的服务** → 只写 `devDependencies`。目前是
     `@deepseek-ai/dsh-client-ui-plugin-manager`（模块增强）与 `@deepseek-ai/cordis-plugin-loader`（`loader/volatile-update` 的事件键声明）。
   - **我们消费它提供的服务（运行时真的要用）** → 必须 `peerDependencies`（外加同一版本的 `devDependencies`，红线钉着版本相等）：
     装载器得把它与我们装在同一棵树里，否则 `ctx.<服务>` 在运行期就是 undefined。
     `@deepseek-ai/dsh-client-ui-settings` 属于这一类 —— 它是 `configForms` 的**提供方**
-    （宿主 `packages/client/ui-settings/src/client/config-form.ts:241` 的 `class ConfigForms extends Service`、
-    `:266` 的 `super(ctx, 'configForms')`，行号以当前检出为准），而我们在属性访问 `ctx.configForms`
+    （宿主 `packages/client/ui-settings/src/client/config-form.ts` 的 `class ConfigForms extends Service`
+    与 `super(ctx, 'configForms')`，行号不抄 —— 以当前检出为准），而我们在属性访问 `ctx.configForms`
     （[config-slot.ts](src/client/config-slot.ts) 用它判服务到没到位、[use-config-form.ts](src/client/settings/use-config-form.ts) 真的 `get(ENTRY_ID)`）。
     **它同时也有类型面（我们 `import type`）—— 那不构成「只能写 dev」的理由，两种关系同时成立就该两边都写。**
   理由、机制出处与替代方案见[决策记录](.agents/notes/2026-09-20-plugin-manager-dependency-kind.md)。
@@ -56,7 +58,7 @@
 - `pnpm run build`：宿主 tsc + 客户端 tsc + esbuild 打包，三步缺一不可
 - `pnpm run typecheck`、`pnpm test`
 - `pnpm run test:contract`：打真实上游的契约测试，要环境里有 `DSH_CI_API_KEY`（专用），缺了回落 `DEEPSEEK_API_KEY`；不进 ci.yml
-- `pnpm run check:release`：发布态不变量；当前 **0 失败**（`dsh.bundle.patch`、`private`、展示面的 `exports` / `files` 覆盖与 icon 那几条都已就位）
+- `pnpm run check:release`：发布态不变量（`dsh.bundle.patch`、`private`、展示面的 `exports` / `files` 覆盖与 icon 那几条都已就位）；判据是 [scripts/check-release.mjs](scripts/check-release.mjs) 的断言集合，结论现跑不抄。
 - `pnpm run check:declaration`：声明面 —— 只读 `package.json` 的区间 + 问 npm，判两件事：
   ①「声明的范围还罩不罩得住被跟的那条线」；②`SHARED_PINS` 里那些**钉成精确版的共用依赖**
   还满不满足宿主声明的那一份（红时直接打印该改成哪个版本）。**不装依赖**，几十秒出结果。
@@ -74,7 +76,7 @@
 - 产物体积与文件清单 → `Get-ChildItem lib`。
 - 版本号与依赖范围 → [package.json](package.json)。
 - 宿主兼容范围与客户端注入声明 → `package.json` 的 `engines.dsh` 与 `dsh.client`。
-- dsh 运行时行为（slot 名、服务门禁、存储接缝） → 宿主源码 `packages/` 下的对应包，行号以当前检出为准。
+- dsh 运行时行为（slot 名、服务门禁、存储接缝） → 宿主源码 `packages/` 下的对应包；引用写「文件 + 符号名」，**不抄行号**（会随宿主版本漂）。
 - 发布态该有什么 → [scripts/check-release.mjs](scripts/check-release.mjs) 的断言集合。
 
 ## 验证快照
@@ -83,12 +85,7 @@
 - 领域 / 服务 / 适配器 / HTTP / 浏览器半边：`pnpm test` 覆盖 —— 跑它，或看 CI。
 - 产物级：`test/artifacts.test.ts` 在 `lib/` 上断言（`pnpm test` 自带 build）。
 - 契约级：`pnpm run test:contract` 打真实上游，要 `DSH_CI_API_KEY`。
-- **真机端到端已验**（隔离实例 + 真实 dsh 宿主）：六个端点、`severity` 四档、
-  `NO_KEY` / `UPSTREAM_401` / `UPSTREAM_5XX` 三条错误路径、`422` 校验、冷却、配置掩码；
-  重启后快照按 `accountTag` 读回、`.salt` 复用、上游不可达降级成 `stale`。
-- **界面已由维护者实机验收**：圆环 / 浮层 / 折叠分组 / 与邻居插件共存；
-  窄视口 360 / 480 / 600 / 700 / 721 五个宽度浮层都落在视口内。
-- **发布前在活宿主上打过真实上游**：余额、浮层三段、凭据徽标，以及错 key 的 `UPSTREAM_401`。
+- **真机/活宿主结论是历史事实，不是本文件能自证的现状**：真机端到端（隔离实例 + 真实 dsh 宿主）与维护者界面验收的结论当时记在发布说明 / [.agents/notes/](.agents/notes/) / git log；本仓的自动判据只覆盖 typecheck / 构建 / `pnpm test`（含产物级与红线）。上一轮（0.4 适配）只证明**声明里新增那一族上的类型、构建与单测**，**没有**在 0.4 活宿主上重验界面；要现状就实机看，别把历史验收当 0.4 的验收。
 - **产物的发布后复核**：把本地 tarball 与 npm 上那份**解包后逐文件比 sha1**（`npm pack` 与
   `npm pack dsh-ds-balance@<版本>` 各一份，解包后对 `package/` 下每个文件取哈希对账），
   结论记进**那一版的 GitHub Release 正文**（`gh release edit v<版本> --notes-file …`）。
@@ -107,8 +104,7 @@
   它是「无长度约束的数组」，正是 zod 那条安全告警描述的形状。加了能从**数据侧**消掉那条路径，
   完全不用碰 zod 版本；代价是改域 schema（`version` 与老数据兼容）、要定档再发版。
   背景与它为什么没跟安全补丁一起做 → [决策记录](.agents/notes/2026-11-06-zod-pin.md) 的「替代方案 ①」。
-- [ ] 六条待产品决策的默认值 → [决策记录](.agents/notes/2026-09-17-implementation-deviations.md) 末节
-- [ ] 阶段 7 交付清单：截图 / 录屏需维护者配合
+- [ ] **待产品决策的默认值**（2026-12-24 复核：清单里有些已随 3.0 / 4.0 落地，剩下的仍未拍板）→ [决策记录](.agents/notes/2026-09-17-implementation-deviations.md) 末节
 - [ ] **浮层定位变了（JS 钩子 → CSS 锚点）→ 涉及浮层的门面截图需复核**（`sidebar-popover*.png`）：
   几何关系应当不变（向上展开、间距 8、左缘对齐），但**位置是另一套机制算出来的**，别默认老图还准。
   判据见 [assets/AGENTS.md](assets/AGENTS.md)；改动缘由见[决策记录](.agents/notes/2026-11-13-css-anchored-popover.md)。
@@ -117,24 +113,15 @@
   本仓**故意不**把自己抬到 1100 以上（那是官方浮层档位）。对方的 issue 关掉之后，
   可把 [BalancePopover.module.css](src/client/sidebar/BalancePopover.module.css) 里那批
   `!important` 与 `<section>` 包裹层一起退回，并同批改红线。细节见[决策记录](.agents/notes/2026-11-13-css-anchored-popover.md)。
-- [ ] 本机 profile 升到含本轮计时修复的那一版后实机验收：浮层冷却从冷却值本身开始倒数（不再从 N+1）、
-  按钮在截止时刻就能按、点刷新一定真的打一次上游
 - [ ] `node scripts/acceptance.mjs` 的**上游那一段**（要真实 `DEEPSEEK_API_KEY`）：本轮发布前只跑了离线四项，退出码 2
-- [ ] **实机验收（两轮合并，都还没刷新看过）**：待维护者刷新界面确认 ——
-  ① 处境重构那轮：左下角条目在、括号紧贴标题右侧、叉变小了、没接入时是 ＋ 而不是叉、切会话/切模型跟着换；
-  ② **消歧义这轮**：`checking`（首帧）是**一段缺口在转**、不再与「账户没钱」的灰空环同形；
-  **账户停用**的红环**带叉**、与「余额恰好为 0」的无叉红环分得开；
-  ③ **悬停这轮**：**收起态与展开态停上去显示同一句话**（收起态从前在正常态上什么都不显示）——
-  正常 / 偏低 / 告急显**金额**；其余显文案「正在获取 / 读不到余额 / 服务异常 / 尚未配置凭据 /
-  账户不可用 / 数据已过期 / 暂无余额」。**注意 `stale` 与 `account-unavailable` 有数字也显文案**。
-  mock 逐形态一眼过用 `?dsb=<处境键>`（**11 个处境全造得出来**，含 `checking` / `offline`；
-  见 [docs/UI-HANDOFF.md](docs/UI-HANDOFF.md) §八）
-- [ ] **实机看一眼这处几何改动**：浮层右上角图标按钮悬停时**灰底四边完整**（顶部不再缺一条），
-  标题文字与下方分隔线的间距看着与官方「用量」浮层一致；右下角刷新按钮的墨色与标题行那枚同深。
-  判据与算式见[决策记录](.agents/notes/2026-11-14-popover-row-height-absorbs-control.md)
-- [ ] **实机确认收起态的悬浮命中区**：侧栏收起后，指针停在**圆环之外、36×36 灰底之内**
-  也要出余额气泡（从前只有圆环里才出）；两态的提示**同一句话、同一套主题底色**。
-  判据见[决策记录](.agents/notes/2026-11-14-hover-hit-area-is-the-button.md)
+- [ ] **历史实机待确认项（2026-12-24 归并，均未证明完成 / 未由 agent 重验）** —— 待维护者刷新界面确认：
+  ① 冷却秒数从冷却值本身开始倒数、到点即按、点刷新真的打上游（计时修复那轮）；
+  ② 处境重构（括号紧贴标题、叉变小、未接入是＋、切会话/切模型跟着换）与消歧义（`checking` 是一段缺口在转、账户停用的红环带叉与余额为 0 的无叉红环可区分）；
+  ③ 两态悬停说同一句话（正常/偏低/告急显金额，其余显处境文案；`stale` 与 `account-unavailable` 有数字也显文案）；
+  ④ 浮层右上图标按钮悬停灰底四边完整、标题与分隔线间距与官方一致、右下刷新按钮墨色与标题行同深；
+  ⑤ 收起态整块 36×36 命中区（圆环之外、灰底之内）也出余额气泡且两态同句同底色。
+  mock 逐形态自看：`?dsb=<处境键>`（11 个处境，见 [docs/UI-HANDOFF.md](docs/UI-HANDOFF.md) §八）。
+  判据记录：[计时/布局](.agents/notes/2026-11-14-popover-row-height-absorbs-control.md)、[悬停命中区](.agents/notes/2026-11-14-hover-hit-area-is-the-button.md)、[处境与文案](.agents/notes/2026-10-01-hover-tells-the-situation.md)。
 
 ## 活跃坑
 
@@ -157,11 +144,14 @@
 - **兜底会多打一次上游，别写成循环**：取不到数字时按 `FALLBACK_ORDER` 退到另一条官方路，一轮最多「首选一次 + 兜底一次」。以后往里加来源时如果把兜底写成「再试一遍」，两条路会互相触发、上游请求量翻倍（有单测守着：两条都失败时各只打一次）。
 - **探针脚本绝不要打印凭据文件的整行**：`Select-String` 默认回显整行，会把 `key: value` 里的密钥一起打出来，直接进对话记录。只取捕获组（`$_.Matches[0].Groups[1].Value`）或只做布尔判断。  **同理别整读 `~/.npmrc`**：它通常带着一枚 `//registry.npmjs.org/:_authToken=`（本轮踩过 —— token 就这么进了对话记录，只能靠轮换补救）。
   要确认 registry 就问 `npm config get registry`，不要 `Get-Content` 整个文件。
-- dist-tag 的 `latest` 指向很旧的版本，装依赖必须点名版本线；`@deepseek-ai/schemastery` 与 `@deepseek-ai/cordis` / `@deepseek-ai/cordis-plugin-loader` **不在宿主那条线上**（各有自己的版本号），所以 `compat-swap` 的替换面不覆盖它们，改它们要手工看。实际版本现查：`node scripts/compat-swap.mjs check`。
+- dist-tag 的 `latest` 指向很旧的版本，装依赖必须点名版本线；`@deepseek-ai/cordis` / `@deepseek-ai/schemastery` / `@deepseek-ai/cordis-plugin-loader` **各有自己的版本号**，不在 `dsh-*` 的受管面里；但 `swap` 会按目标宿主的声明改钉本仓 **dev** 的那一份（见下条与 `scripts/compat-swap.mjs` 的 `pinDevCompanions`）。实际版本现查：`node scripts/compat-swap.mjs check`。
 - **换版脚本按「族」工作（2026-10-10）**：声明面是 `||` 并集，`compat-swap` 把区间拆成族、
   按「元组相同」定位要换的那一族、**其余族原样保留**，运算符与上界原样保留；**单族**区间跨元组换线
   仍合法（单族 = 「就承诺这一条线」），**多族**缺目标族时报错停下（不静默新增承诺）。
-  认不出的形状（`*`、`1.x`、`workspace:^`、族内 `||`）仍直接红。自检：`node scripts/compat-swap.mjs selftest`（`pnpm test` 里也有一条，22 条）。
+  认不出的形状（`*`、`1.x`、`workspace:^`、族内 `||`）仍直接红。自检：`node scripts/compat-swap.mjs selftest`（`pnpm test` 里也有一条，23 条）。
+  - **伴随官方基础包（cordis / schemastery / cordis-plugin-loader）只改 dev，不换 `dsh-*` 以外的 peer**：
+    目标宿主 `@deepseek-ai/dsh@<hostVersion>` 在 `dependencies` 里声明了它要的配套区间（0.4 → `~4.2.2-alpha.3` / `~3.20.2-alpha.3` / `~1.2.2-alpha.3`；0.3 → `~4.2.1` / `~3.20.1` / `~1.2.1`），
+    `swap` 把这些**写在 dev 里**的官方包按宿主声明改写；peer 并集不动。不这么做，只换 `dsh-*` 会让 dev 钉的 0.4 配套与 0.3 宿主包撞出两份同名依赖 → typecheck TS2742（2026-12-23 实测两腿各 585/585 绿）。
   - **线的参数既收 dist-tag 也收**版本前缀**（如某条旧 RC 族）**：实测**没有任何 dist-tag 指向它**，
     所以巡检那条记录线靠前缀定位族（取该前缀下最高的已发布版本）。
   - **`--only <前缀>`：测某一族时把声明面临时收窄成只有那一族**。为什么必需 —— 并集区间对 npm 的含义是
@@ -231,7 +221,7 @@
   | 端点路径与请求形状 | [src/http/routes.ts](src/http/routes.ts) | 引用 |
   | 配置字段与契约 | [src/config.ts](src/config.ts) · [docs/BACKEND-CONTRACTS.md](docs/BACKEND-CONTRACTS.md) | 引用 |
   | 颜色 / 阈值口径 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 引用 |
-  | dsh 运行时行为 | 宿主源码 `packages/` | 带行号引用，行号以当前检出为准 |
+  | dsh 运行时行为 | 宿主源码 `packages/` | 文件 + 符号名；不抄行号 |
   | 发布状态（版本 / tag） | npm 与 GitHub 现查 | 只留一行指针 |
   | 宿主兼容下限与分水岭 | [package.json](package.json) 的 `engines.dsh` | 门面「版本兼容」一节只写分水岭、升级指引与指针，不重抄下限 |
   | 插件在插件页上的标题、描述与图标 | [locale/en.json](locale/en.json) · [locale/zh.json](locale/zh.json) · [icon.svg](icon.svg)（规则见 [locale/AGENTS.md](locale/AGENTS.md)） | 门面点名时逐字一致（红线钉着）；不重抄 |

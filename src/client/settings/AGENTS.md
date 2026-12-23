@@ -60,7 +60,7 @@ settings/ 特有约束：
 - **读宿主新增字段必须先过形状守卫**：客户端半边由 HMR 立刻换新，宿主半边要重启才换。
   见 [../data.ts](../data.ts) 的 `readKeySource` / `readAccountSource`。
 - 错误文本用 `var(--dsw-alias-state-error-primary)`；官方 `--dsw-alias-label-error` 从未定义，照抄会静默失效。
-- 选择器触发 pill 没有公共组件，取值照抄 `packages/client/locale/src/client/LanguageRow.module.css:28-51`。
+- 选择器触发 pill 没有公共组件，取值照抄 `packages/client/locale/src/client/LanguageRow.module.css` 的 `.selector`（不抄行号）。
 - `set` / `unset` / `mutate` 的返回值不许丢弃：它就是**宿主是否接受**（`Promise<boolean>`），
   判成败只能用它 —— 不要再去读回 `user` 层猜（那条路已经删了）。
 - **`available` 为假时卡片什么都不渲染**：宿主没在服务这个命名空间时，空控件比不渲染更坏。

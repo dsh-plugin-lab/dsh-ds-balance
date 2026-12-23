@@ -12,7 +12,7 @@
  *
  * **为什么盯的是服务而不是槽名**（本轮定案，推翻上一轮）： `plugins.bundle.config`
  * 这一格在 0.1.6 与 0.1.7 **都**存在，而两版渲染它时**都不传 `form`**
- * （宿主 `PluginManagerPage.tsx:584` 的 `renderSlot('plugins.bundle.config', { view: 'page' } …)`，
+ * （宿主 `PluginManagerPage.tsx` 的 `renderSlot('plugins.bundle.config', { view: 'page' } …)`，
  * 只有 `view` 与 `entryKey`）。所以「槽在不在」**推不出**「拿不拿得到表单」——
  * 照字面把槽名换掉就是把一条恒为真的信号当成探测，那正是下面这条规则说的说谎的探测。
  * 真正会断的那一环是服务：没有 `configForms`，`get(ENTRY_ID)` 这条路根本不存在。

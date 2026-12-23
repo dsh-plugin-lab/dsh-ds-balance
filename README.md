@@ -44,9 +44,9 @@ The balance is read directly from the official DeepSeek API, not estimated from 
 
 ## Getting started
 
-**Prerequisites**: DSH on its current RC line (specify `@next` when installing); Node `>= 20`. The only source for the compatible range is `engines.dsh` in [package.json](package.json).
+**Prerequisites**: DSH on any host line declared in `engines.dsh` in [package.json](package.json) — that file is the only source for the compatible range — and Node `>= 20`. `latest` lags far behind; name the version line when installing.
 
-1. Install the host. Neither `latest` nor `alpha` is the line we declare, so specify the version line:
+1. Install the host on a declared line. `@next` tracks the RC line; `@alpha` tracks the newest prerelease line, which the declaration covers once measured (what each tag points at today: `node scripts/compat-swap.mjs check`):
 
     ```bash
     npm install -g @deepseek-ai/dsh@next
@@ -125,9 +125,9 @@ Saving applies immediately; there is no need to restart DSH.
 
 ## Version compatibility
 
-- **Which host version is required**: whatever `engines.dsh` in [package.json](package.json) declares — that range names the host **lines** this plugin covers, ceiling included; anything past the ceiling is not supported. If you need the settings UI, upgrade the host to the newest line: `npm install -g @deepseek-ai/dsh@next`.
+- **Which host version is required**: whatever `engines.dsh` in [package.json](package.json) declares — that range names the host **lines** this plugin covers, ceiling included; anything past the ceiling is not supported. The settings card is part of the plugin, so any declared line gives it to you.
 - **The declaration enumerates lines explicitly**: only the lines listed in `engines.dsh` are promised. A new line past the ceiling becomes supported only after it has been measured in the [compat.yml](.github/workflows/compat.yml) matrix and written into the declaration; it does not follow the host automatically. **Patch releases inside a listed line (prereleases included) need no declaration change**.
-- **Compatibility is measured**: weekly, [compat.yml](.github/workflows/compat.yml) runs the tests on the declared host line, plus a separate step checking the declared range still covers it; a red committed line opens a tracking issue. Verdicts and handling: [Compatibility](docs/PUBLISHING.md#兼容性).
+- **Compatibility is measured**: weekly, [compat.yml](.github/workflows/compat.yml) runs the tests on every declared host line, plus a separate step checking the declared range still covers each target line; a failing leg opens a tracking issue. Verdicts and handling: [Compatibility](docs/PUBLISHING.md#兼容性).
 
 ## License
 

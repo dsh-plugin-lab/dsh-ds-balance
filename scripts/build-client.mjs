@@ -50,7 +50,7 @@ const HOST_PROVIDED = [
 const CSS_PLACEHOLDER = '/*__DSB_STYLE_INJECTION__*/'
 
 /**
- * 生成样式注入代码。形状照 `packages/client/tsdown.client.ts:37-56`：
+ * 生成样式注入代码。形状照 `packages/client/tsdown.client.ts` 的 `styleInjection`（不抄行号）：
  * 重复注入用 querySelector 挡住，标签同时带 `data-plugin`（HMR 清理用）
  * 与 `data-plugin-css`（模块系统记账用）。
  */

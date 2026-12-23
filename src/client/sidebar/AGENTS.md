@@ -86,17 +86,17 @@ sidebar/ 特有约束：
 - 相对导入保留 `.ts` / `.tsx` 后缀。
 - 跨插件**只走 Cordis 服务**，不许运行时 import 别的 feature plugin 的值导出。
   - 理由：仓库红线，`bundle-purity gate` 会拒；`ui-plugin-manager` 的 `PANEL_ID` 正是值导出。
-  - 替代：面板 id 用本目录的字面量常量（`'plugins'`），注释里带宿主 `路径:行号` 引用 —— 见 `../index.tsx` 的 `PLUGINS_PANEL_ID`，对照 `ui-plugin-manager/src/client/index.ts:47`。
+  - 替代：面板 id 用本目录的字面量常量（`'plugins'`），注释里带宿主 `文件 + 符号名` 引用 —— 见 `../index.tsx` 的 `PLUGINS_PANEL_ID`，对照 `ui-plugin-manager/src/client/index.ts` 的 `PANEL_ID`。
 - 消费宿主的跨插件服务一律**鸭子类型收窄**，不 import 宿主包的类型、不为它新增 npm 依赖。
   - 理由：那些包不在本仓的 `node_modules` 与 `pnpm-lock.yaml` 里，`import type` 也会给声明面添一条边。
-  - 先例：`../index.tsx` 的 `LayoutFace`（公开面见宿主 `ui-layout/src/client/service.ts:28-52` 的 `ILayout`）。
+  - 先例：`../index.tsx` 的 `LayoutFace`（公开面见宿主 `ui-layout/src/client/service.ts` 的 `ILayout`）。
   - **配置表单不必再走这一手**：`ctx.configForms.get(ENTRY_ID)` 是官方客户端服务，
     类型可以直接引（原先那个 `RawScope` 鸭子类型适配层随被删的客户端作用域服务一起删了）。
 - 可选服务**不许塞顶层 `inject`**（缺服务会让整个插件不装载），必须 `ctx.inject([...], …)` 把门并留降级路径。
   - 降级的表现是**不留死入口**，而不是「假装能用」：服务缺席时那枚图标整块不渲染，只留一句可撤销的说明。
 - 调宿主**会抛**的接口要**具名 catch**：注释写清抛因与后果，并留一行记录（`console.warn`）。
   - 理由：宿主拒绝不是错误信号，不写清楚下一个人只看到「点了没反应」。
-  - 先例：`../index.tsx` 的 `selectPanel` 那处 —— 面板 id 未注册时会抛（宿主 `ui-layout/src/client/service.ts:69-71`），profile 里没装 plugin-manager 时那个面板不存在。
+  - 先例：`../index.tsx` 的 `selectPanel` 那处 —— 面板 id 未注册时会抛（宿主 `ui-layout/src/client/service.ts` 的 `selectPanel`），profile 里没装 plugin-manager 时那个面板不存在。
   - 例外：纯粹降级的分支可用带注释的 `catch {}`，但注释要写清退化成什么（`BalancePopover.tsx` 的 `Intl` 退化）。
 - 状态值**本身是函数**时，必须走 setter 的 updater 形式（`setX(() => fn)`），不能 `setX(fn)`。
   - 理由：React 见到函数就当更新器，状态恒为它的返回值 —— 本目录踩过一次，图标因此永不渲染 → [决策记录](../../../.agents/notes/2026-09-19-setstate-function-value-updater.md)。

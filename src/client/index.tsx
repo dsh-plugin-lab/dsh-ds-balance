@@ -6,7 +6,7 @@
  *
  * 两侧共用**同一个** {@link ConfigFormOf}：`ctx.configForms.get(ENTRY_ID)` 在 apply 期
  * 建一次、引用稳定。`plugins.bundle.config` 的座位 props **永远不带 `form`**
- * （0.1.6 与 0.1.7 两版同形，宿主 `PluginManagerPage.tsx:584` 只递 `view` 与 `entryKey`），
+ * （0.1.6 与 0.1.7 两版同形，宿主 `PluginManagerPage.tsx` 的 `renderSlot` 只递 `view` 与 `entryKey`），
  * 所以这一条就是唯一读路径 —— 左下角条目与卡片都不经过 slot props 拿表单。
  *
  * 配置那一格另有一层**能力探测**（不查版本号）：卡片拿不到表单时宿主不会报错，
@@ -58,8 +58,8 @@ export const ENTRY_ID = 'dsh-ds-balance'
 /**
  * `plugins.bundle.config` 的 key —— **就是包名**。
  *
- * 宿主按包名索引这一格（`slot-contract.ts` 对该槽的说明 + `config-ledger.ts:51` 的
- * `keysOf('plugins.bundle.config')` + `PluginManagerPage.tsx:1269` 的
+ * 宿主按包名索引这一格（`slot-contract.ts` 对该槽的说明 + `config-ledger.ts` 的
+ * `keysOf('plugins.bundle.config')` 与 `PluginManagerPage.tsx` 的
  * `configured={ledger.bundles.has(pkg.name)}`），所以它与 {@link ENTRY_ID} 今天是同一个
  * 字面量。**别把两件事并成一个概念**：槽 key 取包名，`ctx.configForms.get()` 取
  * **Loader 条目 id**；两者今天同串，漂开的表现是卡片在、表单永远只读。
@@ -257,8 +257,8 @@ interface SettingsSeat {
   /**
    * 槽的 owner props 声明的两个视图。**`plugins.bundle.config` 只会问 `page`**：
    * 宿主 `slot-contract.ts` 的原话是 *Bundle configuration renders only `page`*，
-   * 全仓渲染这一格也只有 `PluginManagerPage.tsx:584` 一处；`summary` 只出现在
-   * `plugins.row.config`（行缺描述时的回退，`:496`）。
+   * 全仓渲染这一格也只有 `PluginManagerPage.tsx` 的 `renderSlot` 一处；`summary` 只出现在
+   * `plugins.row.config`（行缺描述时的回退）。
    * 这里照抄 owner props 的类型面，不缩窄 —— 缩窄成 `'page'` 会与宿主声明脱节。
    */
   view: 'summary' | 'page'
@@ -280,7 +280,7 @@ function SettingsSeatComponent(props: { seat: SettingsSeat; form: ConfigFormOf }
 }
 
 /**
- * Plugins 面板的 id，逐字等于宿主 `ui-plugin-manager/src/client/index.ts:47` 的 `PANEL_ID`。
+ * Plugins 面板的 id，逐字等于宿主 `ui-plugin-manager/src/client/index.ts` 的 `PANEL_ID`。
  *
  * 这里写字面量而**不 import** 那个常量：它是另一个 feature plugin 的值导出，
  * 跨插件值导入是本仓红线。
@@ -419,7 +419,7 @@ export function apply(ctx: ClientContext): void {
   const routeHint = createRouteHint(() => routeServices)
 
   // 「切到 Plugins 页」的入口：宿主把它放在跨插件服务 `ctx.layout` 上
-  // （宿主 `ui-layout/src/client/service.ts:28-52`：cross-plugin panel-action face behind ctx.layout）。
+  // （宿主 `ui-layout/src/client/service.ts`：cross-plugin panel-action face behind ctx.layout）。
   // 服务不在 —— 例如 profile 里没装 plugin-manager —— 时整条链不建立，
   // 浮层右上角那个图标就不渲染：不留按不动的死按钮。
   // layout 刻意**不进顶层 inject**：缺服务会让整个插件不装载。
