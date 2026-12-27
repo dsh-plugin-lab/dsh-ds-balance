@@ -1,22 +1,10 @@
 /**
  * 状态圆环：条目在展开态与折叠态共用的唯一图标。
  *
- * 几何分两处照官方，**不是整份照抄同一个文件**：
- * - **网格与笔画**照左栏那批图标 —— viewBox 16×16、笔画 1（宿主
- *   `ui-primitives/src/icons/index.tsx` 的 `ICON_REGULAR_STROKE`；每个 `Icon*Artwork` 都是
- *   `viewBox="0 0 16 16"`）。这样它与侧栏里任何一个字形共用同一套度量，
- *   并排时轻重一致；旧写法是 14 格 / 笔画 2，比邻居粗一倍多。
- * - **弧的读法**照官方 `ContextMeter`：用 strokeDasharray 而不是 stroke-dashoffset，
- *   起点靠 `rotate(-90 <center> <center>)` 挪到 12 点。
- *
- * 两件事分开编码：
- * - **弧长**表达比例：余额占该币种 warn 阈值的几分之几，由 `model.ts` 的 `ringRatioOf` 算好传进来。
- *   阈值是用户自己设的刻度，所以不必再定义「满」是多少；本组件不做任何金额判断。
- * - **颜色**按 state 机械映射，取值与原生 StateDot 的 data-state 一一对应，来源只有 `severity`。
- * 中心记号用**形状**补颜色表达不了的那两件事，两者几何同源、只差朝向：
- * - `cross`（斜交 45°）：账号维度读不到 —— 否定；
- * - `plus`（正交 0°/90°）：没有接入凭据，需要用户去配置 —— 肯定／添加。
- * 颜色只有四个色相可用，形状负责把「读不到」「待配置」「余额告急」三者分开。
+ * 网格与笔画照官方图标（16×16 / 笔画 1），弧的读法照官方 `ContextMeter`：
+ * 用 strokeDasharray 画弧，起点旋转到 12 点。
+ * 弧长表达比例（由 `model.ts` 的 `ringRatioOf` 算好），颜色只由 `state` 映射；
+ * 中心记号用形状区分：`cross` = 读不到，`plus` = 待配置。
  * @module dsh-ds-balance/client/sidebar/PercentRing
  */
 
@@ -27,32 +15,13 @@ import css from './PercentRing.module.css'
 /** viewBox 边长，与官方 `Icon*Artwork` 的网格一致。 */
 const VIEW = 16
 
-/**
- * 描边宽度，取官方 `ICON_REGULAR_STROKE` —— 宿主 `ui-primitives/src/icons/index.tsx`
- * 的 `ICON_REGULAR_STROKE = 1`（viewBox 单位）。
- *
- * 注释里带出处是**故意的**：svg 上的 `stroke-width` 由 CSS（`PercentRing.module.css`）写，
- * 组件这两条常量只决定几何，所以「笔画有没有跟丢官方」只能靠
- * [test/redlines.test.ts](../../../test/redlines.test.ts) 拿它对账。
- */
+/** 描边宽度，取官方 `ICON_REGULAR_STROKE`（viewBox 单位）。 */
 const STROKE = 1
 
-/**
- * 圆本身在网格里四周各留多少（不含笔画）。
- *
- * 取 1 是照官方 `ContextMeter` 的比例反推出来的：它 `viewBox 14` / `RADIUS 5.5` / `stroke 2`
- * ⇒ 圆留 0.5、**墨迹外径 13 落在 14 的格里**（四周各留 0.5）。本仓换成 16 的格子、
- * 笔画 1，同一套「留白 = 半径之外那一圈」的算下来：
- * 墨迹外径 = 2 × RADIUS + STROKE = 14，四周各留 1 —— 与官方字形实测的 12–13.75 同一档。
- */
+/** 圆在网格里四周留白（不含笔画），照 `ContextMeter` 的比例反推。 */
 const RING_INSET = 1
 
-/**
- * 半径。
- *
- * 与官方 `ContextMeter` **同一个公式**（`RADIUS = 边长/2 − 圆留白 − 笔画/2`，那边算出来是 5.5），
- * 所以环在格子里的大小关系与它逐值同构；渲染 16px 时笔画 1.000px、墨迹外径 14.0px。
- */
+/** 半径，与官方 `ContextMeter` 同一公式。 */
 const RADIUS = VIEW / 2 - RING_INSET - STROKE / 2
 
 /** 圆心。 */
@@ -61,56 +30,24 @@ const CENTER = VIEW / 2
 /** 周长。满环时 dasharray 的两个值都取它。 */
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
 
-/**
- * 内半径：环内缘到圆心的距离（不含笔画）。内径 = 2 × 它 = 12。
- */
+/** 内半径（不含笔画）。 */
 const INNER_RADIUS = RADIUS - STROKE / 2
 
-/**
- * 中心记号的半臂长（viewBox 单位）。
- *
- * **两个记号共用这一个常量**，这是「两者同大」的唯一实现方式。
- * 口径：整条对角线取**内径的 50%**，于是半臂 = 内径 / 2 / √2 = 内半径 / 2 / √2 ≈ 2.1213。
- * 用 viewBox 单位写，符号跟着环一起缩放。
- *
- * **写成由 RADIUS 与 STROKE 推出来的表达式**（而不是写死 2.1213）：环的几何一改，记号跟着走。
- * 历史上这里漂过 2 倍 —— 注释写着「内径」而表达式写的是 `2 * RADIUS - STROKE`（= 内径而不是
- * 内半径），于是「约内径一半」变成了「端点顶到内壁」。守它的是
- * [test/redlines.test.ts](../../../test/redlines.test.ts) 的「圆环几何」一组：
- * 那条断言会**求值源码里的这个表达式**再与「内径 50%」比对，注释与实现再也漂不开。
- */
+/** 中心记号半臂：对角线取内径 50%，两个记号共用（红线求值该表达式）。 */
 const MARK_ARM = INNER_RADIUS / 2 / Math.SQRT2
 
-/**
- * 保留三位小数。
- * viewBox 单位下 0.001 远小于一个像素，写全精度只是让 DOM 难读。
- */
+/** 保留三位小数。 */
 function round3(value: number): number {
   return Math.round(value * 1000) / 1000
 }
 
-/**
- * 转弧的长度（占圆周的比例）：**照官方 StateDot 的 `ongoing`**。
- *
- * 官方那条弧的 `stroke-dasharray: 12 150`，配 `r = 9.5`（周长 2π×9.5 ≈ 59.69）——
- * 弧长占圆周 12 / 59.69 ≈ 0.2010。本组件半径不同（6.5，周长 40.84），
- * 但**取同一个比例**，这样两者在各自网格里看起来一样长。
- *
- * 比例写在这里而不是写一个「我们自己算出来的弧长」：官方改刻度时这里能跟着对齐，
- * 红线会去核官方那份 CSS 的实际数值。
- */
+/** 转弧占圆周的比例，照官方 StateDot 的 `ongoing`。 */
 const SPIN_ARC_RATIO = 12 / (2 * Math.PI * 9.5)
 
 /** 转弧的 dasharray：弧长 + 整周长（gap 取周长 ⇒ 只画一条弧）。 */
 const SPIN_ARC = round3(CIRCUMFERENCE * SPIN_ARC_RATIO)
 
-/**
- * 圆环能表达的状态。
- *
- * **是 `DotState` 的别名，不是另抄一份**：抄一份的代价是两处各自增删取值都能编译通过，
- * 而 CSS 的 `data-state` 规则只认其中一个 —— 那时会出现「组件传了一个没有对应规则的值」，
- * 颜色静默回落到基色。取值域与原生 StateDot 的 `data-state` 逐值对齐（含 `ongoing`）。
- */
+/** 圆环状态，与原生 StateDot 的 `data-state` 同源。 */
 export type RingState = DotState
 
 /** 圆环属性。 */
@@ -125,15 +62,7 @@ export interface PercentRingProps {
   size?: number
 }
 
-/**
- * 渲染状态圆环。
- *
- * **不带悬停提示**：提示挂在外面那条触发按钮上（`SidebarBalance` 的官方 `Tooltip`），
- * 锚是整条按钮的命中区而不是这个 24px 图形 —— 环若自己挂 SVG 原生 `<title>`，
- * 按钮边缘那圈有悬浮灰底却没有提示，同一块悬浮区内圈外圈不一致。
- * @param props - 状态、记号、弧长比例与边长。
- * @returns 圆环 svg；自身 aria-hidden，语义名由调用方的 aria-label 提供。
- */
+/** 圆环自身不挂悬停提示：提示锚在触发按钮上，命中区才是整块按钮。 */
 export function PercentRing({
   state,
   marker = null,

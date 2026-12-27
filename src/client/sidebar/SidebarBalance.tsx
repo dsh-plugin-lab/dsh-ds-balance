@@ -1,14 +1,8 @@
 /**
  * 侧栏左下角的余额条目。
  *
- * 两个形态共用同一个状态圆环：展开态是「圆环 + 金额」，折叠态是轨道里居中一个圆环。
- * 点击条目弹出余额浮层，Escape 或点击外部关闭（刻意不做悬停即开：浮层向上展开，
- * 会盖住左邻条目；悬停时指针只是路过我们这一行，邻居的图标就被顶开了）。
- *
- * 数据默认走真实端点（`GET /api/v1/balance`，按 `clientPollSeconds` 轮询）；
- * 只有 URL 参数或 localStorage 明确选过场景时才切到 mock 旁路。
- * 颜色仍只由 `dotStateOf(severity)` 决定。弧长是唯一读阈值的去处，且只当刻度：
- * 由 `ringRatioOf` 算好交给圆环。组件内不做配色判断、不读 ctx。
+ * 两态共用同一个 `PercentRing`（同为 `RING_SIZE`），点击开浮层，悬停出余额气泡。
+ * 数据默认走 `GET /api/v1/balance`，仅 URL 参数 / localStorage 选过场景才走 mock。
  * @module dsh-ds-balance/client/sidebar/SidebarBalance
  */
 
@@ -57,6 +51,9 @@ const MS_PER_SECOND = 1000
 /** 浮层打开时相对时间的刷新间隔。 */
 const TICK_MS = MS_PER_SECOND
 
+/** 圆环边长；两态共用，与官方账号行头像同大（CSS `.icon` 窝同值，红线钉着）。 */
+const RING_SIZE = 24
+
 /**
  * 订阅配置槽的探测结果。
  *
@@ -101,15 +98,12 @@ export interface PluginsNavigation {
 function usePluginsNavigation(
   navigation: PluginsNavigation | undefined,
 ): PluginsAction | undefined {
-  // 惰性初值：这个箭头函数是 useState 的 initializer，交出去的才是状态值（快照对象本身）。
   const [action, setAction] = useState(() => navigation?.getSnapshot())
   useEffect(() => {
     if (navigation === undefined) {
       setAction(undefined)
       return
     }
-    // 快照过去是**回调本身**，那时必须走 updater 形式才不会被 React 当成更新器调用；
-    // 现在是对象，直接 set 即可。（旧注释与理由见 git 历史，别照着旧写法把函数塞回来。）
     setAction(navigation.getSnapshot())
     return navigation.subscribe(() => {
       setAction(navigation.getSnapshot())
@@ -176,27 +170,12 @@ export interface SidebarBalanceProps {
   }
 }
 
-/**
- * 把处境收敛成圆环的形态。
- *
- * 形态表（[../situation.ts](../situation.ts)）的 `ring` 类型与圆环的状态**同一个取值域**，
- * 所以这里不需要收窄 —— 从前 `ongoing` 是个到不了的值，得手动折成 `idle`；
- * 现在它是 `checking` 的真形态（转弧），收窄反而会把它抹掉。
- * @param presentation - 处境形态。
- * @returns 弧状态与中心符号。
- */
+/** 形态表的 ring 与圆环状态同取值域，直接透传。 */
 function ringSpecFor(presentation: Presentation): { state: RingState; marker: RingMarker | null } {
   return { state: presentation.ring, marker: presentation.marker }
 }
 
-/**
- * 订阅「当前会话在用哪条路由」。
- *
- * 与 `usePluginsNavigation` 同形：提示对象是可订阅的，宿主服务晚到也能自己出现、自己消失；
- * 缺席时回 `undefined`，请求里就不带这条提示。
- * @param hint - 父代理建好的提示；宿主没有相应服务时给 `undefined`。
- * @returns 当前会话的 provider id，或 `undefined`。
- */
+/** 订阅当前会话的路由提示；缺席时请求不带 provider。 */
 function useRouteProvider(hint: RouteHint | undefined): string | undefined {
   const [provider, setProvider] = useState(() => hint?.getSnapshot())
   useEffect(() => {
@@ -226,14 +205,7 @@ export function SidebarBalance({
   pluginsNavigation,
   routeHint,
 }: SidebarBalanceProps): React.JSX.Element | null {
-  /**
-   * 余额视图与它的**年龄基准**。
-   *
-   * 两者是一件事，所以合成一份状态：后端给的是「这份快照到现在多久」（`ageMs`），
-   * 要变成本地年龄就得记住「收到它的那一刻」。分开存必然出现「换了响应、没换基准」
-   * 的中间态 —— 那正是自动轮询拨不回「刚刚」的成因。
-   * 口径见 [sidebar/README.md](README.md) 的「时效」一节。
-   */
+  /** 视图与收到它的时刻合成一份状态，避免「换了响应、没换基准」。 */
   const [view, setView] = useState(() => {
     const response = resolveScenario() === null ? pendingView() : currentBalance()
     return { response, seenAt: Date.now(), seenAgeMs: response.ageMs }
@@ -271,12 +243,7 @@ export function SidebarBalance({
     setView({ response: next, seenAt: Date.now(), seenAgeMs: next.ageMs })
   }, [])
 
-  /**
-   * 端点不可达：只换视图，**不动年龄基准**。
-   *
-   * 这条路上没有新快照，说「刚刚」是假话；基准留在最后一份真实数据上，时间继续往上走才对。
-   * @param error - 抛出物，取它的 message 当作给用户看的一句话。
-   */
+  /** 端点不可达：只换视图，不动年龄基准（没有新快照，不该说「刚刚」）。 */
   const showUnreachable = useCallback((error: unknown): void => {
     const message = error instanceof Error ? error.message : String(error)
     setView((current) => ({ ...current, response: unreachableView(message) }))
@@ -287,15 +254,11 @@ export function SidebarBalance({
     setView((current) => ({ ...current, seenAt: Date.now(), seenAgeMs: 0 }))
   }, [])
 
-  // 币种只有一个真相源：设置作用域的 displayCurrency。「改用 X」直接写设置，
-  // 本地不再存第二份偏好 —— 否则浮层与设置页会各说各话，组件重挂还会把本地那份弄丢。
+  // 币种真源是设置作用域的 displayCurrency；「改用 X」直接写设置。
   const preference = config.displayCurrency
-  // 币种由后端选定，前端只做映射：见 model.ts 的 selectionOf。
   const selection = useMemo(() => selectionOf(response, preference), [response, preference])
 
-  // 开发场景切换时换数据。subscribeScenario 会立刻回调一次，用 key 比对跳过它。
-  // 每次回调都重判来源：`?dsb=live` 打开后会把 localStorage 里的场景清掉，
-  // 于是这里从 mock 切回真实端点。
+  // subscribeScenario 会立刻回调一次，用 key 比对跳过；每次回调重判 mock 来源。
   useEffect(
     () =>
       subscribeScenario((key) => {
@@ -311,9 +274,7 @@ export function SidebarBalance({
     [acceptBalance],
   )
 
-  // 真实数据：首拉一次，然后按 clientPollSeconds 轮询。
-  // 轮询正常时读的是后端缓存；**但缓存不可服务时（state 不是 ok）它会穿透到上游抓一次** ——
-  // 这是恢复可见性的来源，是有意保留的已知边界，见 .agents/notes/2026-10-01-boundaries-left-as-is.md。
+  // 首拉一次后按 clientPollSeconds 轮询；缓存不可服务时后端会穿透上游抓一次（已知边界）。
   useEffect(() => {
     if (mock) return
     let cancelled = false
@@ -339,10 +300,7 @@ export function SidebarBalance({
       cancelled = true
       window.clearInterval(id)
     }
-    // 两个额外依赖都是有意的：
-    // - preference：设置里换了币种（含浮层的「改用 X」）必须立刻按新币种重问一次后端。
-    // - configSignature：改阈值要当场看到圆环变色，不能等下一轮轮询。
-    // 两条都不穿透上游 —— 后端从缓存快照按新阈值重算，只有 state 不是 ok 时才会真去拉。
+    // preference / configSignature 变动时立刻重问后端缓存，不等下一轮轮询。
   }, [
     mock,
     preference,
@@ -364,25 +322,12 @@ export function SidebarBalance({
     setOpen(false)
   }, [])
 
-  // 点击触发按钮 toggle。处理器只挂在按钮上、不挂根 div ——
-  // 否则浮层内部（刷新按钮、两个动作按钮）的点击会冒泡上来把浮层关掉。
+  // 只挂按钮不挂根 div，免得浮层内部点击冒泡上来把浮层关掉。
   const toggleOpen = useCallback((): void => {
     setOpen((value) => !value)
   }, [])
 
-  // 定位完全在 CSS 里（CSS Anchor Positioning），JS 不读矩形、不跟踪视口：
-  // 触发区根节点带 `anchor-name: --dsb-balance-anchor`（SidebarBalance.module.css 的 .root），
-  // 面板用 `position-anchor` 指同一个名字，`bottom: calc(anchor(top) + 8px)` 让它向上展开、
-  // 左缘与行对齐并钳进视口 12px，尺寸上限也写在同一条规则里（BalancePopover.module.css 的 .panel）。
-  // **为什么不再用钩子**：宿主 0.2.2-rc.2 删掉了 `useAnchoredPosition` 的值导出
-  // （官方迁移指南 docs/upgrade-guide/v0.2.2-alpha.2/css-anchored-menus/guide.zh.md），
-  // 那是**渲染期**才炸的 —— 条目整块被宿主当成坏槽退役，而编译与测试全绿。
-  // 打开时它确实会盖住上方邻居那一格（与官方 cordis 面板同构，维护者已确认可接受）；
-  // 关键是关闭时点邻居要落到邻居身上 —— 那由触发按钮不写 aria-haspopup 保证。
-
-  // 相对时间与冷却秒数只在浮层打开时推进。**打开这一帧要先把「现在」拨正**：
-  // 它是上次关闭时留下的旧值，直接拿它去算会让年龄与冷却闪一下旧数；
-  // 用 layout 效果是为了赶在浏览器画之前改掉，普通效果会先画一帧。
+  // 打开这一帧先拨正「现在」，否则年龄与冷却会闪一下上次关闭时的旧值。
   useLayoutEffect(() => {
     if (!open) return
     setNow(Date.now())
@@ -398,8 +343,7 @@ export function SidebarBalance({
     }
   }, [open])
 
-  // 冷却到点那一刻精确解禁一次：每秒走钟只保证「不晚于 1 秒」，
-  // 而按钮该在截止时刻就能按 —— 禁用判据不能比冷却本身长。
+  // 到点精确解禁一次，不靠每秒走钟（后者只保证不晚于 1 秒）。
   useEffect(() => {
     if (cooldownUntil === 0) return
     const remaining = cooldownUntil - Date.now()
@@ -423,8 +367,7 @@ export function SidebarBalance({
     }
   }, [open, closeNow])
 
-  // 面板 portal 到了 body，不再是 rootRef 的 DOM 后代，
-  // 所以要把它作为第 4 个参数传进去，否则点浮层内部会被当成「外部」而关掉。
+  // 面板 portal 到 body，必须作为第 4 个参数传入才能识别内部点击。
   useDismissOnOutsidePointer(rootRef, open, setOpen, panelRef)
 
   const handleRefresh = useCallback((): void => {
@@ -434,14 +377,7 @@ export function SidebarBalance({
     // 新的一次尝试从干净状态开始：上一次的失败不该留在屏幕上。
     setRefreshFailed(false)
     setRefreshing(true)
-    /**
-     * 收尾：刷新态、冷却截止时刻、展示用的「现在」一起落。
-     *
-     * 时间基准由收到的响应决定（真实路径读回的 `ageMs` 已经归零，mock 路径由 markFresh 就地拨），
-     * 这里只管冷却。**截止时刻与「现在」必须同一刻设**：拿上一秒留下的旧值去取整，
-     * 5 秒的冷却会显示成 6 秒，而按钮的禁用判据也是那个值 —— 等于真的多禁一秒。
-     * @param rejectedRemainingMs - 后端拒绝时给出的剩余毫秒；`null` 表示这次真的触发了。
-     */
+    /** 截止时刻与「现在」必须同一刻设，否则 ceil 会多算一秒（红线钉着）。 */
     const finish = (rejectedRemainingMs: number | null): void => {
       const at = Date.now()
       setRefreshing(false)
@@ -460,23 +396,16 @@ export function SidebarBalance({
       return
     }
     void (async () => {
-      // 冷却是**后端**的权威：它说这次没触发，就按它给的剩余时间收尾，不自己编一段新的 ——
-      // 否则后端只剩 1 秒，界面又从满格倒数一遍，越点越对不上。
+      // 冷却以后端为准：它说没触发就按它给的剩余时间收尾。
       let rejectedRemainingMs: number | null = null
       try {
-        // 先让后端穿透上游抓一次，再读回它刚写好的缓存。
         const result = await requestRefresh({ reason: 'manual', provider })
         if (!result.triggered) rejectedRemainingMs = Math.max(0, result.cooldownMs)
-        // **读回必须带上同一个 provider**：后端按它选来源，漏了就会改用全局默认路由，
-        // 于是刚刷的那条与读回的那条可能不是同一条 —— 数字与标签当场换成另一个钱包，
-        // 下一轮轮询（≤clientPollSeconds）又自己跳回来。这与「展示/刷新/标签同一条」相冲。
+        // 读回必须带同一个 provider，否则刷新与读回可能不是同一条来源。
         const next = await requestBalance({ currency: preference, provider })
         loadedRef.current = true
         acceptBalance(next)
       } catch (error) {
-        // 失败要说出来。从前这里只在「一次都没成功过」时换成错误视图，于是
-        // 「已有数据 + 这次没刷成」这条最常走的路径**一句反馈都没有** ——
-        // 用户按下按钮，冷却开始倒数，数字一点没变，也没人告诉他为什么。
         setRefreshFailed(true)
         if (!loadedRef.current) showUnreachable(error)
       } finally {
@@ -495,19 +424,16 @@ export function SidebarBalance({
     markFresh,
   ])
 
-  // 「改用 X」的语义不变：写回的是后端实际给的那个币种。落盘判定在父代理那边读回 user 层，
-  // 这里不做乐观更新 —— 没写进去就什么都不变，提示留着让用户直接重试。
+  // 不做乐观更新：界面只跟设置快照走，没落盘就留提示让用户重试。
   const handleUseShown = useCallback((): void => {
     const current = selection.shown
     if (current === null) return
     void onSelectCurrency(current.currency)
   }, [selection, onSelectCurrency])
 
-  // 点右上角图标：先关浮层，再跳转。深链优先、失败退回列表，两笔 warn 都由父代理记 ——
-  // 这里不吞成败，也不做降级动作：没地方可去时浮层已经关了，圆环与后端照常。
+  // 深链优先、失败退回列表；关浮层由父代理包在 open 里。
   const pluginsAction = usePluginsNavigation(pluginsNavigation)
-  // 交给浮层的只有「动作 + 落点」；关浮层留在这里（浮层不知道自己的开合），
-  // 且引用要稳：每次渲染换一个新对象会让浮层那条 Tooltip 白重挂一次。
+  // 引用要稳：每次渲染换对象会让浮层那条 Tooltip 白重挂一次。
   const popoverPluginsAction = useMemo(
     () =>
       pluginsAction === undefined
@@ -555,31 +481,18 @@ export function SidebarBalance({
     markerHint = interpolate(t('popover.mismatch'), { wanted: preference, shown: shown.currency })
   }
 
-  // 按钮的 aria-label 会盖掉子树里的名字，圆环本身又是 aria-hidden，
-  // 所以金额、状态与标记含义都必须并进来 —— 读屏用户在点开浮层之前就能听到余额。
-  // 首段与可见标签逐字一致（sidebar.label），满足「无障碍名必须包含可见标签」。
+  // aria-label 盖掉子树名字，金额 / 状态 / 标记含义必须并进来；首段与可见标签逐字一致。
   const ariaParts = [wide ? t('sidebar.label') : t('sidebar.aria.ring')]
-  // 没有余额时不念占位符：紧随其后的状态文案已经说了「暂无余额」。
   if (shown !== null) ariaParts.push(formatMoney(shown.total, shown.currency))
-  // 没有余额时状态文案与标记文案本就是同一条，去重避免念两遍。
   if (stateText !== null && stateText !== markerLabel) ariaParts.push(stateText)
   if (markerLabel !== null) ariaParts.push(markerLabel)
   const ariaLabel = ariaParts.join(' ')
   const cooldownSeconds = cooldownSecondsOf(cooldownUntil, now)
-  // 刷新的两个出口在这里一次判完：气泡读 `button`（为什么按不动），状态行读 `status`
-  // （这次成没成）。组件里不再有 `if (refreshing) … else if (cooling) …` 的并列分支。
+  // 气泡读 button（为什么按不动），状态行读 status（这次成没成）。
   const refreshView = refreshViewOf(refreshing, cooldownSeconds, refreshFailed)
-  // 来源标签：**判据是「这一份数字真的在屏幕上吗」**，不是一个写死在表里的开关。
-  // 它说的是「这份数字从哪来」，所以没有数字就没有「从哪来」。
-  //
-  // 为什么不用处境表里的 `showSource`：那张表是**按处境**给的，而同一个处境下
-  // 「有没有数字」还会变 —— `account-unavailable`（账户停用）上游可能给空的余额列表，
-  // 那时 `shown === null`，按表标就会在一份没有数字的浮层里写「（API Key）」。
-  // 用 `shown !== null` 判，这条路径自动正确，不需要为每个处境各想一遍。
+  // 判据是「有没有数字在屏幕上」，同处境下这个也会变，所以不能写死在处境表里。
   const sourceKey = shown === null ? null : sourceLabelKeyOf(response.source)
-  // 标签优先报**哪一份凭据**（掩码 key / 账号名），报不出来才退回**哪条路**。
-  // 两类问题不同：路名回答「官方端点还是账号」，身份回答「具体是哪一把」——
-  // 后者才是用户换完 key 想确认的东西。身份来自同一份响应，所以不会和数字对不上。
+  // 优先报凭据身份（掩码 key / 账号名），报不出来才退回路线名。
   const sourceIdentity = shown === null ? null : sourceIdentityOf(response)
   const sourceLabel =
     shown === null
@@ -589,42 +502,13 @@ export function SidebarBalance({
         : sourceKey === null
           ? null
           : t(sourceKey)
-  // 年龄 = 收到那份响应时后端报的年龄 + 此后流逝的时间。基准随每次响应一起换，
-  // 所以自动轮询带回来的新快照同样会把「多久之前」拨回「刚刚」。
+  // 后端年龄 + 收到此后流逝的时间；基准随每次响应一起换。
   const ageMs = currentAgeMs(view.seenAt, view.seenAgeMs, now)
 
-  // 悬停文案：**两态共用 `hoverTextOf` 算出来的这一份**，交付通道也只有一条。
-  // 规则：**数字可信才显数字；这个处境有话说时，先说话**。
-  //
-  // 从前这里是两条路：`ringTitle`（只在有状态文案时才设）与 `hoverLabel`
-  // （有数字就给数字）。后果有两个：收起态在 `ok` / `low` / `critical` 上
-  // **什么都不显示**（`stateText` 是 `null` → `undefined` → 那个 `<svg>` 里连
-  // `<title>` 都没有），而 `stale` 上两态**各说各的**（收起态说「数据已过期」、
-  // 展开态报旧金额）。上一轮先把**文案**收敛到 `hoverTextOf`（见
-  // [决策记录](../../../.agents/notes/2026-10-01-hover-tells-the-situation.md)）。
-  //
-  // **交付通道也收敛成一条（官方 `Tooltip` 原语，两态都挂）**，因为「说什么」
-  // 一致还不够 —— **命中区**也得一致。收起态从前挂的是 24px 的 SVG 原生 `<title>`，
-  // 而原生 title 的命中面**就是那个 `<svg>`**：36×36 按钮边缘那圈有悬浮灰底、
-  // 却什么都不弹，于是同一块悬浮区「内圈有、外圈没有」。原语的锚是**整条按钮**，
-  // 悬浮灰底覆盖到哪里就弹到哪里 —— 展开态 44px 整行一直如此，收起态现在同构。
-  // 取这条通道还有两个附带的理由：底色跟着主题走（自绘黑底会跟主题脱节），
-  // 且两态只差一个 `side`，不再存在第二套「怎么显示」的实现。
-  // 另外**来源（API Key / 账号登录）不进悬停**：它属于浮层标题那一行 ——
-  // 两句拼一起会长得离谱，气泡还有半视口宽的上限。
+  // 数字可信则报金额，否则报处境文案；两态同源、锚是整条按钮（见 hover-parity.test.ts）。
   const hoverText = hoverTextOf(shown, stateText)
 
-  // 刻意不写 aria-haspopup="dialog"：
-  // 已装的 dsh-usage-statistics-panel 用 button[aria-haspopup="dialog"] 从它自己的
-  // 按钮往上逐层 querySelector 去找设置触发按钮（邻居插件的 SidebarEntry.tsx）。我们和它
-  // 同在一个槽容器里、注册得又比它晚，那个选择器会在容器这一层先命中我们，
-  // 于是点它反而打开了我们的浮层。
-  // aria-expanded 表达的是同一个事实（这里会展开一个弹层），且不会被那个启发式命中。
-  // 浮层面板自己的 role="dialog" 保留不变。
-  // 存史（2026-09-20）：上面写的成因是**当时**邻居插件自己的 DOM 遍历实现 —— 它不是我们的
-  // 依赖，也不属本工作区。官方设置触发按钮本身也带该属性（apps/web/tests/settings-chrome.e2e.ts），
-  // 所以按属性找并非无据，"假设整条只有一个"才是问题。留这段是为了解释这行代码为什么长这样；
-  // 完整事故见 docs/postmortem/2026-09-17-aria-haspopup-neighbour-collision.md。
+  // 不写 aria-haspopup：邻居插件用该属性查找设置按钮，会误命中我们（存史见 sidebar/AGENTS.md）。
   const trigger = (
     <button
       type="button"
@@ -636,9 +520,12 @@ export function SidebarBalance({
       {wide ? (
         <>
           <span className={css.icon}>
-            {/* 环径 = 官方账号行头像的边长（24）：两行的图标列同宽，标签左缘才会对齐。
-                环径由 CSS 的 `.icon` 定窝、这里给同一个数，改一处必须同改另一处（红线钉着）。 */}
-            <PercentRing state={ring.state} marker={ring.marker} ratio={ringRatio} size={24} />
+            <PercentRing
+              state={ring.state}
+              marker={ring.marker}
+              ratio={ringRatio}
+              size={RING_SIZE}
+            />
           </span>
           <span className={css.label}>{t('sidebar.label')}</span>
           {markerLabel === null ? null : (
@@ -650,26 +537,13 @@ export function SidebarBalance({
           )}
         </>
       ) : (
-        <PercentRing
-          state={ring.state}
-          marker={ring.marker}
-          ratio={ringRatio}
-          // 与展开态同一个环径：官方折叠态的头像也是 24px，两态只差命中区（36×36）。
-          // **不再传 title**：悬停由外面那条 `Tooltip` 承担，锚是整条按钮 ——
-          // 环只是它内部的一个 24px 图形，命中面不该由图形自己划。
-          size={24}
-        />
+        <PercentRing state={ring.state} marker={ring.marker} ratio={ringRatio} size={RING_SIZE} />
       )}
     </button>
   )
 
-  // 悬停交付：**两态同一个原语，锚是整条按钮**。
-  // 两态只差 `side`（都对——条目贴着视口左缘，气泡往右让开）；`disabled={open}`
-  // 两态都要：浮层已经打开时面板里就有这份数据，再飘一个气泡是重复，
-  // 而且点开浮层后指针通常还停在条目上，两个面会同时挂在视口里。
-  // 展开态里标记（感叹号）自己那层 Tooltip 嵌在这条里面：原语用 TooltipSuppression
-  // 上下文，内层可见时会通知祖先把自己压掉，所以指针停在感叹号上只有一个气泡。
-  // `hoverText` 为 null 时不包这一层 —— 不留空气泡。
+  // 两态共用这条 Tooltip，锚是整条按钮；标记那层 Tooltip 嵌在里面，由
+  // TooltipSuppression 保证同一时刻只有一个气泡。浮层打开时压掉。
   const hoverableTrigger =
     hoverText === null ? (
       trigger
@@ -683,9 +557,7 @@ export function SidebarBalance({
     <div ref={rootRef} className={css.root} data-mode={wide ? 'wide' : 'rail'} tabIndex={-1}>
       {hoverableTrigger}
 
-      {/* 关闭时整个浮层卸载：DOM 里不留任何可命中区域。
-          浮层向上展开、正压在左邻条目上，所以只有点击才会打开它 —— 悬停打开会让
-          指针只是路过我们这一行时就把邻居的图标顶掉。 */}
+      {/* 关闭时卸载浮层，避免大盒子参与命中测试盖住邻居。 */}
       {open
         ? createPortal(
             <BalancePopover
