@@ -1,50 +1,20 @@
-/* 条目根：与官方 Settings 行共用同一套「整行条目」几何。
-   宿主容器已由 footer-stack.module.css 补成纵向堆叠，所以这里可以安全地声明整行宽度，
-   与 .panelList 和 Settings 行的做法一致。
-
-   实情（证据见 .agents/notes/2026-09-17-footer-stack-override.md）：
-   - 容器 .footerActions { flex:none; width:100%; min-width:0; display:flex }；
-   - 官方 cordis 面板的 .layer 是 width:100%、flex:none；
-   - 已装第三方插件 dsh-usage-statistics-panel 的 .entry 是 width:calc(100% + 4px)、flex:none；
-   - .sidebarCol 是 overflow:hidden。
-   纵向堆叠下每个条目各占一行，不再互相挤压。 */
+/* 宿主容器由 footer-stack.module.css 补成纵向堆叠，所以这里可以声明整行宽度。 */
 
 .root {
   position: relative;
   display: flex;
   min-width: 0;
-  /* 余额浮层的 CSS 锚：面板（BalancePopover.module.css 的 .panel）用
-     `position-anchor: --dsb-balance-anchor` 指这个名字，位置与尺寸上限都在那边写。
-     为什么是固定字面量而不是运行期生成：这个槽只渲染**一个**实例，名字进 CSS 才能让
-     「锚点与面板指同一个名字」变成一条可断言的样式事实（redlines 里有一条配对断言）。
-     改名必须同批改 BalancePopover.module.css，漏一边的表现是面板飘到视口左上角。
-     原因链（为什么不用 JS 定位）→ .agents/notes/2026-11-13-css-anchored-popover.md */
+  /* 浮层锚点，与 BalancePopover.module.css 的 position-anchor 同名（红线钉着）。 */
   anchor-name: --dsb-balance-anchor;
 }
 
-/* 间距约定：宿主 .footerActions 既没有 flex-direction 也没有 gap，
-   条目之间（以及条目到 Settings 之间）的呼吸全靠「每个条目自己的上外边距」提供
-   —— cordis .layer 是 8px、用量面板 .entry.rail 是 8px、Settings 行也是 8px。
-   所以这里照同一个取值写，不要指望容器给间距：两件之间的空隙只由下面那件的
-   上外边距决定。也不建议给宿主容器补 gap，那会改动另外两个插件的间距。 */
-
-/* 展开：整行条目，**逐值对齐官方账号行**（头像那一行，就在我们正下方）：
-   宿主 `ui-settings-account/src/client/AccountMenu.module.css` 的 `.trigger`
-   —— 行高 44、内边距 6、间距 8、圆角 `--dsw-radius-md`、`margin-inline: 2px` 的内缩。
-   真机实测（侧栏 280px）：账号行 x=10 / w=260 / h=44 / padding 6 / gap 8，头像 24×24，
-   标签左缘 x=48。所以这里同样内缩 2px（父容器 x=8 ⇒ 我们 x=10），
-   于是「24px 图标 + 8px 间距 + 6px 内边距」把标签也送到 x=48 —— 两行文字左缘逐像素对齐。
-   从前是 `width: calc(100% + 4px)` + 负外边距（±2px 外扩），那套对齐的是面板行那一族，
-   与正下方的头像行差 4px，看起来「和邻居不是一套」。 */
+/* 展开：对齐正下方官方账号行（44 / padding 6 / gap 8 / 内缩 2px）。 */
 .root[data-mode='wide'] {
   flex: none;
   margin: 4px 2px 0;
 }
 
-/* 折叠：36×36 圆形命中区，与轨道上其它控件同尺寸。
-   纵向堆叠后不再与邻居抢 56px 的横向空间，因此不需要任何让步几何。
-   上外边距 8px 与轨道上其它控件同节奏；缺了它我们与上方条目就是 0 间距
-   （这正是维护者看到的「贴得特别近」）。 */
+/* 折叠：36×36 命中区，上外边距 8px 与轨道上其它控件同节奏。 */
 .root[data-mode='rail'] {
   flex: none;
   margin: 8px 0 0;
@@ -69,14 +39,11 @@
 }
 
 .trigger:focus-visible {
-  /* 裸引，不写回落：本仓声明的是 RC 线（`engines.dsh` 现查 package.json），那两族 token
-     在声明范围内**一定存在**——回落值永远取不到，是死代码。 */
   outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color);
   outline-offset: -2px;
 }
 
-/* 展开：撑满整行。行高 44 / 内边距 6 / 间距 8 与官方账号行逐值相同（见 `.root[data-mode='wide']`
-   上方那段）；图标窝 24×24 也与它的头像同大，所以标签左缘落在同一个 x 上。 */
+/* 展开：撑满整行，图标窝 24×24 与官方头像同大，标签左缘对齐。 */
 .root[data-mode='wide'] .trigger {
   flex: none;
   gap: 8px;
@@ -86,9 +53,7 @@
   border-radius: var(--dsw-radius-md);
 }
 
-/* 折叠：36×36 的命中区，圆环居中；悬浮背景是圆边矩形，与官方 `.collapsed .iconButton` 同为 12px。
-   这里不写 corner-shape：它不继承，宿主 ui-theme 在 `@supports (corner-shape: superellipse(1.5))`
-   里给所有元素写了全局的 `var(--dsw-corner-shape)`，写 round 只会把它掰回 superellipse(1)、与官方不一致。 */
+/* 折叠：36×36 命中区、圆环居中；圆角继承宿主全局 corner-shape，不另写。 */
 .root[data-mode='rail'] .trigger {
   flex: none;
   justify-content: center;
@@ -98,10 +63,7 @@
   border-radius: var(--dsw-radius-md);
 }
 
-/* 圆环的固定窝：24×24 —— **与官方账号行的头像同大**（`AccountMenu.module.css` 的 `.avatar`
-   是 24×24 圆），这样两行的图标列同宽、标签左缘也就对齐了（真机：两者都在 x=48）。
-   折叠态与展开态共用这一个窝：官方折叠态的头像也是同一个 24px，所以环径不再随形态变。
-   从前这里是 16（展开）/ 18（折叠），比正下方的头像小一圈，视觉上「不是一个列表里的东西」。 */
+/* 圆环窝 24×24 = 官方头像边长；与 SidebarBalance.tsx 的 RING_SIZE 同值（红线钉着）。 */
 .icon {
   display: inline-flex;
   flex: none;
@@ -111,8 +73,7 @@
   height: 24px;
 }
 
-/* 标签：紧跟圆环、靠左，不参与分配剩余宽度（金额已经不在这一行里了）。
-   允许收缩并省略，行窄时先牺牲文字、保住后面的小标记。 */
+/* 标签：允许收缩省略，行窄时先牺牲文字、保住后面的小标记。 */
 .label {
   flex: 0 1 auto;
   min-width: 0;
@@ -121,23 +82,14 @@
   white-space: nowrap;
 }
 
-/* 币种不匹配 / 没有余额时的小标记。
-   颜色走中性 label token：严重度配色只由状态圆环承担，这里不再引入第二套映射。 */
+/* 币种不匹配 / 没有余额时的小标记；颜色走中性 token。 */
 .marker {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
   color: var(--dsw-alias-label-tertiary);
-  /* 墨迹对齐：盒子中心早就对齐了（三者的中心逐值相同），偏的是**墨迹**。
-     实测（canvas 逐行扫 alpha>16，DPR 4，12px 图形 / 14px 文字 / 22px 行盒）：
-       · 图标墨迹中心 = 它盒子的几何中心（0.000px 偏差，该字形的图形在它 viewBox 里本来就是居中的）；
-       · 文字墨迹中心比它 22px 行盒的中心低：中文标签 +1.25px、英文标签 +2.00px
-         （两个标签都带 'p' 的下伸部，中文多一个上伸到位的字头，所以中文那侧反而更高一点）。
-     于是「图标看着偏高」。补偿取两种标签的中点 1.63px：两侧残差都落到 0.375px，各留 0.125px 余量；
-     早先取 1.5px 时英文残差 0.44~0.50px 贴着 0.5px 判据（独立复核指出），换字体或字号就会越界。
-     两种标签差 0.75px，单一补偿值的最优解就是中点 —— 想再小只能按语言给两套值，不值得。
-     不动 .label、不动行高 —— 那会改到整行几何与邻居。 */
+  /* 墨迹对齐补偿（中英标签残差中点），不动 .label 与行高。 */
   position: relative;
   top: 1.63px;
 }
