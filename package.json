@@ -1,6 +1,6 @@
 {
   "name": "dsh-ds-balance",
-  "version": "4.0.1",
+  "version": "4.0.2",
   "icon": "./icon.svg",
   "description": "DSH plugin: shows the DeepSeek account balance at the bottom of the sidebar, with a configuration card on the Plugins page.",
   "keywords": [
