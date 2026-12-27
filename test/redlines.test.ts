@@ -1600,11 +1600,12 @@ describe('条目几何（对齐官方账号行）', () => {
   it('图标窝与环径都是 24（= 官方头像边长），两态同一个窝', () => {
     expect(decl('.icon', 'width')).toBe('24px')
     expect(decl('.icon', 'height')).toBe('24px')
-    // 组件里两处 <PercentRing> 的 size 都必须是 24：窝是 24 而环径还留 16/18 时，
-    // 环会在窝里偏小，标签左缘也跟着漂（那正是改之前的样子）。
-    const sizes = [...tsx.matchAll(/<PercentRing[\s\S]{0,400}?size=\{(\d+)\}/g)].map((m) => m[1])
-    expect(sizes, 'PercentRing 的 size 出现次数').toHaveLength(2)
-    for (const size of sizes) expect(size, '环径必须等于图标窝').toBe('24')
+    // 两态共用 RING_SIZE，且它必须等于 .icon 的窝：窝是 24 而环径还留 16/18 时，
+    // 环会在窝里偏小，标签左缘也跟着漂。
+    const size = /const RING_SIZE = (\d+)/.exec(tsx)?.[1]
+    expect(size, 'SidebarBalance.tsx 该定义 RING_SIZE').toBe('24')
+    expect([...tsx.matchAll(/size=\{RING_SIZE\}/g)], '两态都该用 RING_SIZE').toHaveLength(2)
+    expect(stripComments(tsx)).not.toMatch(/<PercentRing[\s\S]{0,400}?size=\{\d+\}/)
   })
 
   it('折叠态命中区仍是 36×36（官方折叠态同值），环径不随形态变', () => {
